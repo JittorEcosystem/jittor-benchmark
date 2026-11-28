@@ -106,5 +106,14 @@
     "sha": "31bccad6d29ddccb621bf8a020bab4cf3aac57b0",
     "short_sha": "31bccad6d",
     "subject": "Merge remote-tracking branch 'origin/2.0-refactor' into codex/cuda-benchmark-migration-20261126"
+  },
+  {
+    "author_date": 1795906382.0,
+    "committed_at": 1795906731.0,
+    "first_seen": 1795907358.9099433,
+    "last_seen": 1795909712.8202722,
+    "sha": "3d1fcebac154d0ddf62fc6698dc55b72536ca001",
+    "short_sha": "3d1fcebac",
+    "subject": "Amortize eager NCCL launches with larger subsequent buckets"
   }
 ]
