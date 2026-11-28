@@ -70,5 +70,14 @@
     "sha": "aff1dd4727644454104f8af2b4092ddec6954398",
     "short_sha": "aff1dd472",
     "subject": "Tune BF16 linear GEMMs without early rounding"
+  },
+  {
+    "author_date": 1795870565.0,
+    "committed_at": 1795871588.0,
+    "first_seen": 1795873744.8214867,
+    "last_seen": 1795874777.8114557,
+    "sha": "1c50c8304c6364a772d75d912662ffd0f197e8b1",
+    "short_sha": "1c50c8304",
+    "subject": "Fuse residual additions and clamps into CUDA LayerNorm"
   }
 ]
