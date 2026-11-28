@@ -1,0 +1,1004 @@
+[
+  {
+    "case": "ti2v-480",
+    "group": "wan",
+    "scope": "",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "ti2v-4400",
+    "group": "wan",
+    "scope": "",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "ti2v-video",
+    "group": "wan",
+    "scope": "",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "t2v-a14b-block",
+    "group": "wan",
+    "scope": "",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "i2v-a14b-block",
+    "group": "wan",
+    "scope": "",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "qwen3_prefill",
+    "group": "stock",
+    "scope": "",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "qwen3_decode",
+    "group": "stock",
+    "scope": "",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "qwen3_decode_static",
+    "group": "stock",
+    "scope": "",
+    "workload_mode": "infer"
+  },
+  {
+    "batch_per_gpu": 4,
+    "case": "qwen3_train",
+    "group": "stock",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "qwen3_train",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 4,
+    "case": "qwen3_train-r2",
+    "group": "stock",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "qwen3_train",
+    "workload_mode": "train"
+  },
+  {
+    "case": "sd15_sample",
+    "group": "stock",
+    "scope": "",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "sd15_vae_decode",
+    "group": "stock",
+    "scope": "",
+    "workload_mode": "infer"
+  },
+  {
+    "batch_per_gpu": 2,
+    "case": "sd15_unet_train",
+    "group": "stock",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "sd15_unet_train",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 2,
+    "case": "sd15_unet_train-r2",
+    "group": "stock",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "sd15_unet_train",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "ddpm_unet_train",
+    "group": "stock",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "ddpm_unet_train",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "ddpm_unet_train-r2",
+    "group": "stock",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "ddpm_unet_train",
+    "workload_mode": "train"
+  },
+  {
+    "case": "resnet50_infer",
+    "group": "stock",
+    "scope": "",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "resnet50_infer_b1",
+    "group": "stock",
+    "scope": "",
+    "workload_mode": "infer"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "resnet50_train",
+    "group": "stock",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "resnet50_train",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "resnet50_train-r2",
+    "group": "stock",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "resnet50_train",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "vit_b16_train",
+    "group": "stock",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "vit_b16_train",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "vit_b16_train-r2",
+    "group": "stock",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "vit_b16_train",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 32,
+    "case": "bert_base_train",
+    "group": "stock",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "bert_base_train",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 32,
+    "case": "bert_base_train-r2",
+    "group": "stock",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "bert_base_train",
+    "workload_mode": "train"
+  },
+  {
+    "case": "bert_base_infer",
+    "group": "stock",
+    "scope": "",
+    "workload_mode": "infer"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "convnext_xlarge.fb_in22k_ft_in1k-r1-b16",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "convnext_xlarge.fb_in22k_ft_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "convnext_xlarge.fb_in22k_ft_in1k-r2-b16",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "convnext_xlarge.fb_in22k_ft_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "convnextv2_huge.fcmae_ft_in1k-r1-b16",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "convnextv2_huge.fcmae_ft_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "convnextv2_huge.fcmae_ft_in1k-r2-b16",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "convnextv2_huge.fcmae_ft_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "vit_large_patch16_224.augreg_in21k_ft_in1k-r1-b16",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "vit_large_patch16_224.augreg_in21k_ft_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "vit_large_patch16_224.augreg_in21k_ft_in1k-r2-b16",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "vit_large_patch16_224.augreg_in21k_ft_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "vit_huge_patch14_224.orig_in21k-r1-b16",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "vit_huge_patch14_224.orig_in21k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "vit_huge_patch14_224.orig_in21k-r2-b16",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "vit_huge_patch14_224.orig_in21k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "swin_large_patch4_window7_224.ms_in22k_ft_in1k-r1-b16",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "swin_large_patch4_window7_224.ms_in22k_ft_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "swin_large_patch4_window7_224.ms_in22k_ft_in1k-r2-b16",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "swin_large_patch4_window7_224.ms_in22k_ft_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "convnext_tiny.fb_in1k-r1-b64",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "convnext_tiny.fb_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "convnext_tiny.fb_in1k-r2-b64",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "convnext_tiny.fb_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "efficientnet_b0.ra_in1k-r1-b64",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "efficientnet_b0.ra_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "efficientnet_b0.ra_in1k-r2-b64",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "efficientnet_b0.ra_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "mobilenetv3_large_100.ra_in1k-r1-b64",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "mobilenetv3_large_100.ra_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "mobilenetv3_large_100.ra_in1k-r2-b64",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "mobilenetv3_large_100.ra_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "resnet18.a1_in1k-r1-b64",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "resnet18.a1_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "resnet18.a1_in1k-r2-b64",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "resnet18.a1_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "swin_tiny_patch4_window7_224.ms_in1k-r1-b64",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "swin_tiny_patch4_window7_224.ms_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "swin_tiny_patch4_window7_224.ms_in1k-r2-b64",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "swin_tiny_patch4_window7_224.ms_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "vit_tiny_patch16_224.augreg_in21k_ft_in1k-r1-b64",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "vit_tiny_patch16_224.augreg_in21k_ft_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "vit_tiny_patch16_224.augreg_in21k_ft_in1k-r2-b64",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "vit_tiny_patch16_224.augreg_in21k_ft_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "convnext_base.fb_in22k_ft_in1k-r1-b64",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "convnext_base.fb_in22k_ft_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "convnext_base.fb_in22k_ft_in1k-r2-b64",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "convnext_base.fb_in22k_ft_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "resnet101.a1h_in1k-r1-b64",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "resnet101.a1h_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "resnet101.a1h_in1k-r2-b64",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "resnet101.a1h_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "swin_base_patch4_window7_224.ms_in22k_ft_in1k-r1-b64",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "swin_base_patch4_window7_224.ms_in22k_ft_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "swin_base_patch4_window7_224.ms_in22k_ft_in1k-r2-b64",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "swin_base_patch4_window7_224.ms_in22k_ft_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "vit_base_patch16_224.augreg_in21k_ft_in1k-r1-b64",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "vit_base_patch16_224.augreg_in21k_ft_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "vit_base_patch16_224.augreg_in21k_ft_in1k-r2-b64",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "vit_base_patch16_224.augreg_in21k_ft_in1k",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "resnet50d-r1-b64",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "resnet50d",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "resnet50d-r2-b64",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "resnet50d",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 4,
+    "case": "bert-large-cased-r1-b4",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "bert-large-cased",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 4,
+    "case": "bert-large-cased-r2-b4",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "bert-large-cased",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 4,
+    "case": "roberta-large-r1-b4",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "roberta-large",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 4,
+    "case": "roberta-large-r2-b4",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "roberta-large",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "albert-base-v2-r1-b16",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "albert-base-v2",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "albert-base-v2-r2-b16",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "albert-base-v2",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "deberta-v3-small-r1-b16",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "deberta-v3-small",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "deberta-v3-small-r2-b16",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "deberta-v3-small",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "distilbert-base-cased-r1-b16",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "distilbert-base-cased",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "distilbert-base-cased-r2-b16",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "distilbert-base-cased",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "gpt2-r1-b16",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "gpt2",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "gpt2-r2-b16",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "gpt2",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "roberta-base-r1-b16",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "roberta-base",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "roberta-base-r2-b16",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "roberta-base",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "t5-small-r1-b16",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "t5-small",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "t5-small-r2-b16",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "t5-small",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "bert-base-cased-r1-b16",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "bert-base-cased",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16,
+    "case": "bert-base-cased-r2-b16",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "bert-base-cased",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 1,
+    "case": "deberta-v3-large-r1-b1",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "deberta-v3-large",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 2,
+    "case": "deberta-v3-large-r1-b2",
+    "group": "training",
+    "ranks": 1,
+    "scope": "",
+    "training_model": "deberta-v3-large",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 1,
+    "case": "deberta-v3-large-r2-b1",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "deberta-v3-large",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 2,
+    "case": "deberta-v3-large-r2-b2",
+    "group": "training",
+    "ranks": 2,
+    "scope": "",
+    "training_model": "deberta-v3-large",
+    "workload_mode": "train"
+  },
+  {
+    "case": "resnet18",
+    "group": "cv",
+    "scope": "classification, float16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "resnet50",
+    "group": "cv",
+    "scope": "classification, float16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "resnet101",
+    "group": "cv",
+    "scope": "classification, float16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "mobilenetv3-small",
+    "group": "cv",
+    "scope": "classification, float16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "mobilenetv3-large",
+    "group": "cv",
+    "scope": "classification, float16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "efficientnet-b0",
+    "group": "cv",
+    "scope": "classification, float16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "efficientnetv2-s",
+    "group": "cv",
+    "scope": "classification, float16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "convnext-tiny",
+    "group": "cv",
+    "scope": "classification, float16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "vit-b16",
+    "group": "cv",
+    "scope": "classification, float16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "swin-tiny",
+    "group": "cv",
+    "scope": "classification, float16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "dinov2",
+    "group": "cv",
+    "scope": "image features, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "dinov3",
+    "group": "cv",
+    "scope": "image features, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "yolov8n",
+    "group": "cv",
+    "scope": "raw detector forward, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "yolo11n",
+    "group": "cv",
+    "scope": "raw detector forward, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "rt-detr",
+    "group": "cv",
+    "scope": "raw detector forward, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "faster-rcnn",
+    "group": "cv",
+    "scope": "detection with NMS, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "mask-rcnn",
+    "group": "cv",
+    "scope": "detection with NMS, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "grounding-dino",
+    "group": "cv",
+    "scope": "text-guided detection, float32, checkpoint IDEA-Research/grounding-dino-tiny",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "owlv2",
+    "group": "cv",
+    "scope": "text-guided detection, float32, checkpoint google/owlv2-base-patch16-ensemble",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "unet",
+    "group": "cv",
+    "scope": "U-Net forward, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "mask2former",
+    "group": "cv",
+    "scope": "semantic mask prediction, float32, checkpoint facebook/mask2former-swin-small-ade-semantic",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "sam",
+    "group": "cv",
+    "scope": "image prompt segmentation, float32, checkpoint facebook/sam-vit-base",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "sam2",
+    "group": "cv",
+    "scope": "image prompt segmentation, float32, checkpoint facebook/sam2.1-hiera-tiny",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "sam2-large",
+    "group": "cv",
+    "scope": "image prompt segmentation, float32, checkpoint facebook/sam2.1-hiera-large",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "sam3",
+    "group": "cv",
+    "scope": "text-guided segmentation, float32, checkpoint facebook/sam3",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "bert",
+    "group": "nlp",
+    "scope": "text encoder, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "roberta",
+    "group": "nlp",
+    "scope": "text encoder, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "modernbert",
+    "group": "nlp",
+    "scope": "long text encoder, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "bge-m3",
+    "group": "nlp",
+    "scope": "dense CLS embedding, float32, checkpoint BAAI/bge-m3",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "qwen3-embedding",
+    "group": "nlp",
+    "scope": "dense last-token embedding, bfloat16, checkpoint Qwen/Qwen3-Embedding-0.6B",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "all-minilm-l6-v2",
+    "group": "nlp",
+    "scope": "dense mean-pool embedding, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "qwen3-0.6b",
+    "group": "nlp",
+    "scope": "prefill, bfloat16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "gemma4",
+    "group": "nlp",
+    "scope": "prefill, bfloat16, checkpoint google/gemma-4-E2B-it",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "clip",
+    "group": "multimodal",
+    "scope": "image-text similarity, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "siglip2",
+    "group": "multimodal",
+    "scope": "image-text similarity, float32, checkpoint google/siglip2-base-patch16-naflex",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "llava",
+    "group": "multimodal",
+    "scope": "vision-language prefill, bfloat16, checkpoint llava-hf/llava-1.5-7b-hf",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "qwen-vl",
+    "group": "multimodal",
+    "scope": "vision-language prefill, bfloat16, checkpoint Qwen/Qwen3-VL-2B-Instruct",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "flux",
+    "group": "multimodal",
+    "scope": "compact denoising step, bfloat16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "flux2",
+    "group": "multimodal",
+    "scope": "compact denoising step, bfloat16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "sdxl",
+    "group": "multimodal",
+    "scope": "denoising step, float16, checkpoint stabilityai/stable-diffusion-xl-base-1.0 (unet)",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "sd3.5",
+    "group": "multimodal",
+    "scope": "denoising step, bfloat16, checkpoint stabilityai/stable-diffusion-3.5-medium (transformer)",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "whisper",
+    "group": "audio",
+    "scope": "speech encoder and decoder, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "whisper-large-v3-turbo",
+    "group": "audio",
+    "scope": "speech encoder and decoder, float16, checkpoint openai/whisper-large-v3-turbo",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "wav2vec2",
+    "group": "audio",
+    "scope": "speech features, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "hubert",
+    "group": "audio",
+    "scope": "speech features, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "encodec",
+    "group": "audio",
+    "scope": "audio encode and decode, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "bark",
+    "group": "audio",
+    "scope": "greedy speech synthesis, float32, checkpoint suno/bark-small",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "cosyvoice",
+    "group": "audio",
+    "scope": "vocoder inference, float32, checkpoint FunAudioLLM/CosyVoice2-0.5B",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "gcn",
+    "group": "graph-time",
+    "scope": "three-layer graph forward, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "gat",
+    "group": "graph-time",
+    "scope": "three-layer graph forward, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "graphsage",
+    "group": "graph-time",
+    "scope": "three-layer graph forward, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "lstm",
+    "group": "graph-time",
+    "scope": "two-layer sequence forward, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "gru",
+    "group": "graph-time",
+    "scope": "two-layer sequence forward, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "patchtst",
+    "group": "graph-time",
+    "scope": "forecast, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "chronos",
+    "group": "graph-time",
+    "scope": "quantile forecast, float32, checkpoint amazon/chronos-2",
+    "workload_mode": "infer"
+  }
+]

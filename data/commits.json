@@ -1,0 +1,74 @@
+[
+  {
+    "author_date": 1795819675.0,
+    "committed_at": 1795819675.0,
+    "first_seen": 1795822298.3645332,
+    "last_seen": 1795823171.5704129,
+    "sha": "d9d54c33042cbe0f2f39fd63448ac8b01074b4f0",
+    "short_sha": "d9d54c330",
+    "subject": "Cache cuDNN attention mask terms and IO bias casts within StepCapture traces"
+  },
+  {
+    "author_date": 1795822870.0,
+    "committed_at": 1795822870.0,
+    "first_seen": 1795823421.5614305,
+    "last_seen": 1795825020.3034449,
+    "sha": "ebcfbdda52b3f379b2fe0f555a690994c43798ff",
+    "short_sha": "ebcfbdda5",
+    "subject": "Skip fully masked additive-mask tiles in FP32 fused attention"
+  },
+  {
+    "author_date": 1795826697.0,
+    "committed_at": 1795826697.0,
+    "first_seen": 1795827481.1380522,
+    "last_seen": 1795829318.2590637,
+    "sha": "a180e32e6b2dd73066f4d1ac2334d595ecd38ff4",
+    "short_sha": "a180e32e6",
+    "subject": "Vectorize modulated LayerNorm and fuse norm*(1+scale)+shift"
+  },
+  {
+    "author_date": 1795840964.0,
+    "committed_at": 1795841031.0,
+    "first_seen": 1795841859.560666,
+    "last_seen": 1795843331.5555873,
+    "sha": "2788f75dbeb7612e712ff2e2831bd14a38849148",
+    "short_sha": "2788f75db",
+    "subject": "Normalize strided CUDA rows without materializing them"
+  },
+  {
+    "author_date": 1795843067.0,
+    "committed_at": 1795843230.0,
+    "first_seen": 1795843875.578189,
+    "last_seen": 1795845307.2943418,
+    "sha": "23f95a27b242fe7b1283317fd4413c0e47f5b5c8",
+    "short_sha": "23f95a27b",
+    "subject": "Fuse SiLU gates over adjacent CUDA projection slices"
+  },
+  {
+    "author_date": 1795844619.0,
+    "committed_at": 1795844911.0,
+    "first_seen": 1795845897.5409403,
+    "last_seen": 1795846950.564443,
+    "sha": "10f8a3fc929689432c13e5845e455b6e20a6f37e",
+    "short_sha": "10f8a3fc9",
+    "subject": "Group shared-input Linear projections during CUDA capture"
+  },
+  {
+    "author_date": 1795858121.0,
+    "committed_at": 1795858263.0,
+    "first_seen": 1795859317.446358,
+    "last_seen": 1795860858.9785914,
+    "sha": "ff86e2666a109b7c2f7b6217eb9aa06ce535e948",
+    "short_sha": "ff86e2666",
+    "subject": "Treat prepared CodeOp source tokens as internal invariants"
+  },
+  {
+    "author_date": 1795860711.0,
+    "committed_at": 1795861303.0,
+    "first_seen": 1795862100.0530477,
+    "last_seen": 1795862494.9525867,
+    "sha": "aff1dd4727644454104f8af2b4092ddec6954398",
+    "short_sha": "aff1dd472",
+    "subject": "Tune BF16 linear GEMMs without early rounding"
+  }
+]

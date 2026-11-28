@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Jittor CUDA 性能看板</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="top">
+      <div class="brand"><span class="mark" aria-hidden="true">J</span> Jittor Benchmarks</div>
+      <div class="top-actions">
+        <span class="connection" id="connection" role="status"><i></i><span>正在连接</span></span>
+        <button id="refresh" type="button">刷新</button>
+      </div>
+    </header>
+    <main>
+      <div class="heading">
+        <h1>CUDA 模型性能</h1>
+        <p>正式统计只纳入三路校验通过并有 GPU 独占证明的结果。历史原始耗时可在表中查看。</p>
+        <p id="env-versions" class="sub">基准环境：PyTorch 2.11.0+cu128 · Jittor 2.0.2 (CUDA 12.8)</p>
+      </div>
+      <section class="metrics" id="metrics" aria-label="运行概况">
+        <div><span>预设</span><strong id="count-models">—</strong></div>
+        <div><span>已校验且更快</span><strong id="count-faster">—</strong></div>
+        <div><span>已校验且较慢或持平</span><strong id="count-slower">—</strong></div>
+        <div><span>未校验、失败或待补齐</span><strong id="count-pending">—</strong></div>
+        <div><span>加速比几何平均</span><strong id="geomean">—</strong></div>
+      </section>
+      <section class="results" aria-label="模型测速结果">
+        <div class="workload-tabs" role="tablist" aria-label="看板视图">
+          <button id="inference-tab" type="button" role="tab" aria-controls="inference-panel" aria-selected="true">推理</button>
+          <button id="training-tab" type="button" role="tab" aria-controls="training-panel" aria-selected="false" tabindex="-1">训练</button>
+          <button id="queue-tab" type="button" role="tab" aria-controls="queue-panel" aria-selected="false" tabindex="-1">待处理</button>
+          <button id="history-tab" type="button" role="tab" aria-controls="history-panel" aria-selected="false" tabindex="-1">Commit 历史趋势</button>
+        </div>
+        <div class="filters" id="result-filters">
+          <label>运行批次<select id="run"><option value="">所有模型 · 最新记录</option></select></label>
+          <label>模型分组与几何平均<select id="group"><option value="">全部分组</option></select></label>
+          <label>状态<select id="status">
+            <option value="">全部状态</option>
+            <option value="complete">已校验</option>
+            <option value="pending">待补齐</option>
+            <option value="failed">运行失败</option>
+            <option value="mismatch">校验未通过</option>
+            <option value="torch-oom">PyTorch OOM / Jittor 通过</option>
+            <option value="assets">缺少权重</option>
+            <option value="slower">Jittor 较慢或持平</option>
+            <option value="unverified">待验证 GPU 独占</option>
+          </select></label>
+          <label class="search">搜索<input id="search" type="search" placeholder="模型名或预设规格" autocomplete="off"></label>
+        </div>
+        <div class="priority-bar" id="priority" aria-live="polite"></div>
+        <div class="current" id="current" hidden></div>
+        <div class="results-toolbar" id="result-toolbar">
+          <span id="visible-rows"></span>
+          <button id="sort" class="plain" type="button">加速比 ↕</button>
+        </div>
+        <div class="table-scroll" id="inference-panel" role="tabpanel" aria-labelledby="inference-tab">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">模型预设</th>
+                <th scope="col">PyTorch eager</th>
+                <th scope="col">PyTorch compiled</th>
+                <th scope="col">最快基准</th>
+                <th scope="col">Jittor</th>
+                <th scope="col">加速比</th>
+                <th scope="col">状态</th>
+              </tr>
+            </thead>
+            <tbody id="inference-rows"></tbody>
+          </table>
+        </div>
+        <div class="table-scroll" id="training-panel" role="tabpanel" aria-labelledby="training-tab" hidden>
+          <table class="training-table">
+            <colgroup><col></colgroup>
+            <colgroup span="4"></colgroup>
+            <colgroup span="4"></colgroup>
+            <thead>
+              <tr>
+                <th scope="col" rowspan="2">模型与每卡批量</th>
+                <th scope="colgroup" class="rank-start" colspan="4">单卡训练</th>
+                <th scope="colgroup" class="rank-start" colspan="4">双卡训练</th>
+              </tr>
+              <tr>
+                <th scope="col" class="rank-start">Torch eager</th>
+                <th scope="col">Torch compiled</th>
+                <th scope="col">Jittor</th>
+                <th scope="col">加速比与状态</th>
+                <th scope="col" class="rank-start">Torch eager</th>
+                <th scope="col">Torch compiled</th>
+                <th scope="col">Jittor</th>
+                <th scope="col">加速比与状态</th>
+              </tr>
+            </thead>
+            <tbody id="training-rows"></tbody>
+          </table>
+        </div>
+        <div id="queue-panel" role="tabpanel" aria-labelledby="queue-tab" hidden>
+          <div id="queue-tasks"><p class="empty">正在读取待处理任务…</p></div>
+        </div>
+        <div id="history-panel" class="history-panel" role="tabpanel" aria-labelledby="history-tab" hidden>
+          <section class="history-section" aria-labelledby="timeline-heading">
+            <div class="history-heading">
+              <h2 id="timeline-heading">整体趋势</h2>
+              <label>提交<select id="timeline-commit" disabled></select></label>
+            </div>
+            <p id="commit-details" class="history-caption" aria-live="polite">正在读取提交…</p>
+            <div class="trend-grid" id="overall-trends"></div>
+            <p class="history-caption">每次提交沿用各预设最近一次通过正式校验的结果，直到新的正式结果替换它。</p>
+          </section>
+          <section class="history-section" id="preset-history-section" aria-labelledby="preset-heading">
+            <div class="history-heading">
+              <h2 id="preset-heading">预设与模型历史</h2>
+              <label>预设或模型<select id="history-target"></select></label>
+            </div>
+            <p id="preset-history-status" class="history-caption" aria-live="polite"></p>
+            <div class="trend-grid" id="preset-trends"></div>
+            <div id="preset-legend" class="trend-legend"></div>
+          </section>
+          <section class="history-section" aria-labelledby="diff-heading">
+            <div class="history-heading">
+              <h2 id="diff-heading">提交对比</h2>
+              <div class="history-selects">
+                <label>Base commit<select id="diff-base" disabled></select></label>
+                <label>Head commit<select id="diff-head" disabled></select></label>
+              </div>
+            </div>
+            <p class="history-caption" id="diff-summary" aria-live="polite"></p>
+            <div class="table-scroll" id="diff-table" hidden>
+              <table class="diff-table">
+                <thead>
+                  <tr>
+                    <th scope="col"><button type="button" class="plain" data-sort="case">模型预设</button></th>
+                    <th scope="col"><button type="button" class="plain" data-sort="base_jittor_ms">Base Jittor ms</button></th>
+                    <th scope="col"><button type="button" class="plain" data-sort="head_jittor_ms">Head Jittor ms</button></th>
+                    <th scope="col"><button type="button" class="plain" data-sort="jittor_ms_delta_pct">耗时变化 %</button></th>
+                    <th scope="col">Base vs PyTorch</th>
+                    <th scope="col">Head vs PyTorch</th>
+                    <th scope="col"><button type="button" class="plain" data-sort="jittor_speedup_change_pct">加速比变化 %</button></th>
+                    <th scope="col">状态</th>
+                  </tr>
+                </thead>
+                <tbody id="diff-rows"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+        <p class="empty" id="empty">正在读取测速结果…</p>
+      </section>
+    </main>
+  </div>
+  <dialog id="detail">
+    <div class="dialog-head">
+      <h2 id="detail-title"></h2>
+      <form method="dialog"><button type="submit" aria-label="关闭">关闭</button></form>
+    </div>
+    <p id="detail-meta"></p>
+    <div id="detail-modes"></div>
+  </dialog>
+</body>
+</html>

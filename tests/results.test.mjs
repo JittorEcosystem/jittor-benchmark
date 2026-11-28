@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { isTorchOomJittorOk, latestCaseRows, resultState, scalingEfficiency, summarize } from '../dashboard/static/results.mjs';
+
+function result(name, speedup, round = 1) {
+  return { case: name, round, official: speedup == null ? null : { speedup } };
+}
+
+test('counts every preset once using the latest round and computes the geomean of eligible results', () => {
+  const rows = [
+    result('fast', 2), result('slow', 0.25), result('tie', 1),
+    result('last-round', 3), result('last-round', null, 2), result('pending', null),
+  ];
+  const summary = summarize(rows);
+  assert.equal(summary.total, 5);
+  assert.equal(summary.faster, 1);
+  assert.equal(summary.slower, 2);
+  assert.equal(summary.pending, 2);
+  assert.equal(summary.faster + summary.slower + summary.pending, summary.total);
+  assert.equal(summary.geomean, Math.cbrt(0.5));
+  assert.equal(summarize([rows[5]]).geomean, null);
+});
+
+test('computes dual-GPU scaling efficiency from total throughput', () => {
+  const single = { batch_per_gpu: 64, modes: { jittor: { status: 'ok', ms: 100 } } };
+  const dual = { batch_per_gpu: 64, modes: { jittor: { status: 'ok', ms: 125 } } };
+  assert.ok(Math.abs(scalingEfficiency(single, dual) - 0.8) < 1e-9);
+  assert.equal(scalingEfficiency(single, { batch_per_gpu: 64, modes: { jittor: { status: 'failed', ms: null } } }), null);
+});
+
+test('detects PyTorch OOM with Jittor success separately from generic failures', () => {
+  assert.equal(isTorchOomJittorOk({
+    modes: { eager: { status: 'oom' }, compiled: { status: 'oom' }, jittor: { status: 'ok', ms: 12.5 } },
+  }), true);
+  assert.equal(isTorchOomJittorOk({
+    modes: { eager: { status: 'oom' }, compiled: { status: 'failed' }, jittor: { status: 'ok', ms: 12.5 } },
+  }), false);
+  assert.equal(isTorchOomJittorOk({
+    modes: { eager: { status: 'oom' }, jittor: { status: 'oom' } },
+  }), false);
+});
+
+test('uses the selected three-way comparison for the preset status', () => {
+  const ok = { status: 'ok' };
+  const failed = { status: 'failed' };
+  const modes = { eager: ok, compiled: ok, jittor: ok, jittor_compiled: failed, jittor_eager: ok };
+  assert.equal(resultState({ modes, official: { speedup: 1.02 } }), 'complete');
+  assert.equal(resultState({ modes, compiled_parity: false }), 'mismatch');
+  assert.equal(resultState({ modes: { ...modes, jittor: failed } }), 'failed');
+  assert.equal(resultState({ modes, gpu_exclusive: false }), 'unverified');
+});
+
+test('sorts attempts by the preset completion time within each batch', () => {
+  const older = { id: 'batch', updated: 40, cases: [{ ...result('qwen', null), finished_at: 10 }] };
+  const newer = { id: 'recheck', updated: 20, cases: [{ ...result('qwen', 1.03), finished_at: 20 }] };
+  assert.equal(latestCaseRows([older, newer]).get('qwen').run.id, 'recheck');
+});
