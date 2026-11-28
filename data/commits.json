@@ -79,5 +79,14 @@
     "sha": "1c50c8304c6364a772d75d912662ffd0f197e8b1",
     "short_sha": "1c50c8304",
     "subject": "Fuse residual additions and clamps into CUDA LayerNorm"
+  },
+  {
+    "author_date": 1795879517.0,
+    "committed_at": 1795879517.0,
+    "first_seen": 1795880176.7049828,
+    "last_seen": 1795880955.8408887,
+    "sha": "97979b46324bc29c4668f1461d6706c3758f0109",
+    "short_sha": "97979b463",
+    "subject": "Keep biased and short-batch FP32 cuBLAS matmuls on jit_run"
   }
 ]
