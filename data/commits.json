@@ -88,5 +88,23 @@
     "sha": "97979b46324bc29c4668f1461d6706c3758f0109",
     "short_sha": "97979b463",
     "subject": "Keep biased and short-batch FP32 cuBLAS matmuls on jit_run"
+  },
+  {
+    "author_date": 1795887369.0,
+    "committed_at": 1795888321.0,
+    "first_seen": 1795889380.8364778,
+    "last_seen": 1795890636.3141305,
+    "sha": "706069c0857778424614159443768f5b823a27b6",
+    "short_sha": "706069c08",
+    "subject": "Preserve strides in prepared CUDA kernels"
+  },
+  {
+    "author_date": 1795889462.0,
+    "committed_at": 1795889629.0,
+    "first_seen": 1795891001.237052,
+    "last_seen": 1795898194.7374878,
+    "sha": "31bccad6d29ddccb621bf8a020bab4cf3aac57b0",
+    "short_sha": "31bccad6d",
+    "subject": "Merge remote-tracking branch 'origin/2.0-refactor' into codex/cuda-benchmark-migration-20261126"
   }
 ]
