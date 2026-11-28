@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jittor-benchmark"
+version = "0.1.0"
+description = "Jittor benchmark suites and a portable CUDA benchmark dashboard"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+test = ["numpy", "pytest"]
+
+[tool.setuptools.packages.find]
+include = ["benchmarks*", "dashboard*", "runners*"]
+exclude = ["*.__pycache__"]
+
+[tool.setuptools.package-data]
+dashboard = ["static/*"]
+benchmarks = ["README.md"]
+"benchmarks.acl" = ["*.md", "probes/*"]
+"benchmarks.asv" = ["asv.conf.json"]
+"benchmarks.profiling" = ["README.md", "*.sh"]
+"benchmarks.torch_compat" = ["README.md"]
+runners = ["*.sh", "*.sbatch"]
