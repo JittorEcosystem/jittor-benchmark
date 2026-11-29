@@ -115,5 +115,14 @@
     "sha": "3d1fcebac154d0ddf62fc6698dc55b72536ca001",
     "short_sha": "3d1fcebac",
     "subject": "Amortize eager NCCL launches with larger subsequent buckets"
+  },
+  {
+    "author_date": 1795913138.0,
+    "committed_at": 1795913138.0,
+    "first_seen": 1795913357.1225865,
+    "last_seen": 1795913424.336282,
+    "sha": "6c1ca69196967fb3c6f5a8299c347ccaddab30e9",
+    "short_sha": "6c1ca6919",
+    "subject": "Guard small nonzero inputs during CUDA step capture"
   }
 ]
