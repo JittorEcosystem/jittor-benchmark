@@ -187,5 +187,14 @@
     "sha": "0512a68926ddebc0f8909d662f7138ad887ffb1f",
     "short_sha": "0512a6892",
     "subject": "perf(cuda): fuse ReLU/tiny-K linear, enable FP16/BF16 cuDNN conv_transpose2d, expand fast_cat_n to 32, accept strided grads in fused_adamw"
+  },
+  {
+    "author_date": 1795973694.0,
+    "committed_at": 1795975542.0,
+    "first_seen": 1795976789.8966084,
+    "last_seen": 1795977963.0156915,
+    "sha": "d7b8242311f44b21d1ae79925f1d19825f9fbd06",
+    "short_sha": "d7b824231",
+    "subject": "perf(cuda): fuse non-last-dim softmax, enable training fast_cat2/n, push small broadcasts, vectorize dim-0 getitem, and add warp residual LayerNorm"
   }
 ]
