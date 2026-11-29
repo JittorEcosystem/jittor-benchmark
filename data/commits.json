@@ -223,5 +223,23 @@
     "sha": "60e82ff90890a6b559cfb7be7d462c96f9901481",
     "short_sha": "60e82ff90",
     "subject": "perf(cuda): tune small-K FP32 lt_linear, fuse native Linear+act, vectorize point-parallel grid_sample, support 2D-strided fast_cat_n, and avoid warp-borrowing on small-K reductions"
+  },
+  {
+    "author_date": 1795985070.0,
+    "committed_at": 1795987478.0,
+    "first_seen": 1795988431.48726,
+    "last_seen": 1795991289.795122,
+    "sha": "487fece053d4a13be453063535152cb85a2f811f",
+    "short_sha": "487fece05",
+    "subject": "perf(cuda): fuse pending residual add into training LayerNorm (fwd+bwd) and add native BF16/FP16 training LayerNorm"
+  },
+  {
+    "author_date": 1795990485.0,
+    "committed_at": 1795990485.0,
+    "first_seen": 1795991261.814662,
+    "last_seen": 1795992450.206735,
+    "sha": "26715b1482c7ea0e54052d8b705dae242a2d2826",
+    "short_sha": "26715b148",
+    "subject": "fix(core): clear old Var::holder in VarHolder::start_grad and unwrap CloneOp in fusable gather lowering"
   }
 ]
