@@ -17,7 +17,8 @@ python benchmarks/catalog.py --suite torch-compat --json
 | 套件 | 回答的问题 | 运行方式 |
 | --- | --- | --- |
 | [`asv/`](asv) | 算子、小模型、优化器和传输在不同提交间有没有回归 | `asv run --config benchmarks/asv/asv.conf.json --python=same` |
-| [`torch_compat/`](torch_compat/README.md) | 同一份真实模型代码经 Jittor Torch 前端运行，与独立 PyTorch 相差多少 | 手工运行，设备选项为 CPU、CUDA、NPU；具体模型是否通过需看设备实测 |
+| [`torch_compat/`](torch_compat/README.md) | **主线 Torch 兼容层套件**：同一份纯 PyTorch 代码（25 项高频算子、4 项运行时/CUDA Graph/显存传输、真实与现代模型，以及 230 个 OpInfo 算子全量对比 `bench_opinfo.py`）对拍独立 PyTorch | `run.py --family ops\|runtime\|moe\|lora\|qwen3` / `bench_opinfo.py` / `benchmark_cuda_models.py` |
+| [`distributed/`](distributed/README.md) | 纯 `torch.distributed` 集合通信带宽扫频（NCCL/Gloo/HCCL）与多卡 DDP 训练扩展 | `jtrun`（Jittor）或 `torchrun`（PyTorch）运行 `benchmarks/distributed/bench_collectives.py` |
 | [`acl/`](acl/README.md) | 原生 ACL 后端与 `torch_npu` 的速度、数值和 CANN 发射开销 | 在真实昇腾设备上手工运行，含 `xval/` 与 `probes/` |
 | `ecosystem-speed`（Jittor 源码仓库） | 真实规模的生态前向与反向相对参考运行时多慢 | opt-in pytest 测量，显式设置比值阈值才作为门禁 |
 | [`graph-build`](graph_build_phases.py) | 构图的主机开销在哪个阶段，执行是否混进计时 | 手工诊断，CPU/CUDA；阶段细分需要 profiling build |
@@ -62,7 +63,6 @@ python benchmarks/acl/bench_torch.py --hf32
 | 训练与分布式 | SGD/AdamW；整模训练；opt-in Accelerate 单进程训练 | 多卡 collective、DDP/FSDP 扩展效率与通信重叠基线 |
 | 数据加载 | Accelerate 的 resident TensorDataset 和整模预置输入池 | 文件 I/O、worker、预处理、传输重叠组成的端到端数据流水基线 |
 
-Jittor 核心 CI 的套件选择由外部 Jittor 仓库的 workflow 与 nox 会话管理。
-手工工具能运行、真实设备通过、周期回归留存是三个不同层次；目录不把它们合并为
-“已覆盖”。ASV 的 Accelerate 行要求独立的 shim 进程与依赖，属于显式 opt-in，
+所有基准套件（包括 ASV、Torch 兼容层、分布式集合通信、ACL 与 profiling 探针）统一在本仓库维护与运行；
+手工工具能运行、真实设备通过、周期回归留存是三个不同层次；目录不把它们合并为 “已覆盖”。ASV 的 Accelerate 行要求独立的 shim 进程与依赖，属于显式 opt-in，
 不会因为出现在清单中就加入默认 CPU/CUDA 会话。

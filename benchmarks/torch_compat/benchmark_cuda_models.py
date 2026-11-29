@@ -110,8 +110,21 @@ TRAINING_LOSS_RTOL = 0.03
 
 
 
+# The 14 stock real-model workloads tracked by the 134-preset CUDA dashboard.
+# Additional operator/runtime/MoE/LoRA workloads in workloads.py are run via run.py.
+DASHBOARD_STOCK_WORKLOADS = frozenset((
+    "qwen3_prefill", "qwen3_decode", "qwen3_decode_static", "qwen3_train",
+    "sd15_sample", "sd15_vae_decode", "sd15_unet_train", "ddpm_unet_train",
+    "resnet50_infer", "resnet50_infer_b1", "resnet50_train", "vit_b16_train",
+    "bert_base_train", "bert_base_infer",
+))
+
+
 def parse_args():
-    stock_cases = {case["name"]: case for case in list_workloads()}
+    stock_cases = {
+        case["name"]: case for case in list_workloads()
+        if case["name"] in DASHBOARD_STOCK_WORKLOADS
+    }
     stock_single = list(stock_cases)
     stock_dual = {
         f"{name}-r2": dict(case, workload=name, ranks=2)
