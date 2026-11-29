@@ -124,5 +124,23 @@
     "sha": "6c1ca69196967fb3c6f5a8299c347ccaddab30e9",
     "short_sha": "6c1ca6919",
     "subject": "Guard small nonzero inputs during CUDA step capture"
+  },
+  {
+    "author_date": 1795948356.0,
+    "committed_at": 1795948356.0,
+    "first_seen": 1795949244.2984245,
+    "last_seen": 1795950781.960554,
+    "sha": "466b22942b2344e999cdba698beca920164dee26",
+    "short_sha": "466b22942",
+    "subject": "merge: sync origin/2.0-refactor (PR #18320 decode GEMV, FlashDecoding, fast_cat)"
+  },
+  {
+    "author_date": 1795953750.0,
+    "committed_at": 1795954404.0,
+    "first_seen": 1795955543.9168057,
+    "last_seen": 1795955543.9168057,
+    "sha": "ce217da6e6daf85bb5bd18f8929b415f56110617",
+    "short_sha": "ce217da6e",
+    "subject": "perf(cuda): fuse GELU_BIAS epilogue, CSE silu in step capture, and vectorize strided4d fast_cat2"
   }
 ]
