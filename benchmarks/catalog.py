@@ -33,12 +33,29 @@ SUITES = (
     },
     {
         "id": "torch-compat",
-        "purpose": "Compare identical real-model workloads in independent Jittor Torch and PyTorch processes.",
+        "purpose": "Compare identical PyTorch operator, runtime/CUDA-Graph, and real-model workloads in independent Jittor Torch and PyTorch processes.",
         "entrypoints": ["benchmarks/torch_compat/run.py"],
         "references": ["benchmarks/torch_compat/README.md", "benchmarks/torch_compat/workloads.py",
                        "benchmarks/torch_compat/benchmark_cuda_models.py"],
-        "role": "Manual, with per-run results and reports.",
+        "role": "Primary Torch-compat benchmark suite (manual, with per-run results and reports).",
         "runtimes": ["jittor Torch frontend", "binary PyTorch (+ torch_npu for NPU)"],
+    },
+    {
+        "id": "opinfo-sweep",
+        "source": "jittor",
+        "purpose": "Sweep all 230 Torch-facing OpInfo operators (Jittor Torch compat vs PyTorch) and rank slowest/fastest ops by domain.",
+        "entrypoints": ["benchmarks/torch_compat/bench_opinfo.py"],
+        "references": ["benchmarks/torch_compat/README.md"],
+        "role": "Full-operator diagnostic leaderboard (requires --jittor-root for tests/opinfo/definitions).",
+        "runtimes": ["jittor Torch frontend", "binary PyTorch"],
+    },
+    {
+        "id": "distributed",
+        "purpose": "Compare torch.distributed collective bandwidth (NCCL/Gloo/HCCL) and multi-rank DDP training scaling.",
+        "entrypoints": ["benchmarks/distributed/bench_collectives.py"],
+        "references": ["benchmarks/distributed/README.md"],
+        "role": "Manual multi-rank benchmark runnable identically via jtrun or torchrun.",
+        "runtimes": ["jittor Torch frontend", "binary PyTorch"],
     },
     {
         "id": "acl",
@@ -161,9 +178,9 @@ def catalog(root=REPO, selected=None, jittor_root=None):
         if suite.get("source") == "jittor":
             if jittor_root is None:
                 if selected:
-                    raise ValueError("--suite ecosystem-speed requires --jittor-root or JITTOR_ROOT")
+                    raise ValueError(f"--suite {suite['id']} requires --jittor-root or JITTOR_ROOT")
                 continue
-            source_root = jittor_root
+            source_root = jittor_root if suite["id"] == "ecosystem-speed" else root
         for path in suite["entrypoints"] + suite["references"]:
             if not (source_root / path).exists():
                 raise FileNotFoundError("Stale benchmark catalog path: " + path)
@@ -173,12 +190,14 @@ def catalog(root=REPO, selected=None, jittor_root=None):
                 device for row in suite["workloads"]
                 for device in row["parameters"].get("device", [])
             })
-        elif suite["id"] == "torch-compat":
+        elif suite["id"] in ("torch-compat", "distributed", "opinfo-sweep"):
             entry = root / suite["entrypoints"][0]
+            cmd = [sys.executable, "-S", str(entry), "--list", "--json"]
+            if suite["id"] == "opinfo-sweep":
+                cmd += ["--jittor-root", str(jittor_root)]
             # Reuse the suite's own host-only inventory, in a process that
             # excludes site packages. No framework/JIT/model initialization.
-            result = subprocess.run([sys.executable, "-S", str(entry), "--list", "--json"],
-                                    check=True, stdout=subprocess.PIPE, text=True)
+            result = subprocess.run(cmd, check=True, stdout=subprocess.PIPE, text=True)
             suite["workloads"] = json.loads(result.stdout)
             suite["declared_devices"] = list(_argument_value(entry, "--device", "choices"))
         elif suite["id"] == "acl":

@@ -39,7 +39,8 @@ MARKER = "BENCH_RESULT "
 #: or point Jittor at another checkout's cache. Cleared for the torch side.
 JITTOR_VARIABLES = (
     "JITTOR_SOURCE_ROOT", "JITTOR_HOME", "JITTOR_TORCH_CACHE_ROOT",
-    "JITTOR_TORCH_SHIM", "JITTOR_TORCH_KEEP_HOME", "JT_BACKEND", "JT_USE_CUDA",
+    "JITTOR_TORCH_SHIM", "JITTOR_TORCH_KEEP_HOME", "JITTOR_TORCH_ISOLATE_HOME",
+    "JITTOR_SHARED_CACHE", "JT_BACKEND", "JT_USE_CUDA",
     "use_cuda", "cache_name",
 )
 
@@ -222,6 +223,8 @@ def main():
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--workloads", default="all",
                         help="comma-separated names, a family, or 'all'")
+    parser.add_argument("--family", default=None,
+                        help="comma-separated families (e.g. ops,runtime,qwen3,moe,lora)")
     parser.add_argument("--runtimes", default="torch,jittor")
     parser.add_argument("--torch-python",
                         default=os.environ.get("TORCH_PYTHON") or os.environ.get("REAL_TORCH_PYTHON"))
@@ -278,6 +281,14 @@ def main():
             parser.error("--%s must be positive" % name)
 
     names = [row["name"] for row in catalogue]
+    if options.family:
+        wanted = {f.strip() for f in options.family.split(",") if f.strip()}
+        known_families = {row.get("family", "") for row in catalogue}
+        unknown = wanted - known_families
+        if unknown:
+            parser.error("unknown family %r; available: %s"
+                         % (sorted(unknown), ", ".join(sorted(known_families))))
+        names = [row["name"] for row in catalogue if row.get("family") in wanted]
     if options.workloads == "all":
         selected = names
     else:
