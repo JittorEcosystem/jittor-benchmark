@@ -59,25 +59,30 @@ def list_workloads():
     # Parsed, not imported: listing must not need transformers or diffusers.
     import ast
 
-    tree = ast.parse((HERE / "workloads.py").read_text())
     rows, classes = [], {}
-    for node in tree.body:
-        if not isinstance(node, ast.ClassDef):
-            continue
-        fields = {}
-        for base in node.bases:
-            if isinstance(base, ast.Name):
-                fields.update(classes.get(base.id, {}))
-        for item in node.body:
-            if (isinstance(item, ast.Assign) and len(item.targets) == 1
-                    and isinstance(item.targets[0], ast.Name)):
-                try:
-                    fields[item.targets[0].id] = ast.literal_eval(item.value)
-                except ValueError:
-                    pass
-        classes[node.name] = fields
-        if fields.get("name") and not node.name.startswith("_"):
-            rows.append(fields)
+    sources = [HERE / "workloads.py"]
+    graphics = HERE / "graphics_workloads.py"
+    if graphics.is_file():
+        sources.append(graphics)
+    for src in sources:
+        tree = ast.parse(src.read_text())
+        for node in tree.body:
+            if not isinstance(node, ast.ClassDef):
+                continue
+            fields = {}
+            for base in node.bases:
+                if isinstance(base, ast.Name):
+                    fields.update(classes.get(base.id, {}))
+            for item in node.body:
+                if (isinstance(item, ast.Assign) and len(item.targets) == 1
+                        and isinstance(item.targets[0], ast.Name)):
+                    try:
+                        fields[item.targets[0].id] = ast.literal_eval(item.value)
+                    except ValueError:
+                        pass
+            classes[node.name] = fields
+            if fields.get("name") and not node.name.startswith("_"):
+                rows.append(fields)
     return rows
 
 

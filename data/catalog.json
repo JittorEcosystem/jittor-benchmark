@@ -1000,5 +1000,163 @@
     "group": "graph-time",
     "scope": "quantile forecast, float32, checkpoint amazon/chronos-2",
     "workload_mode": "infer"
+  },
+  {
+    "case": "3dgs_infer",
+    "group": "graphics",
+    "scope": "3DGS (16K Gaussians, 128x128)",
+    "spec": {
+      "dtype": "float32",
+      "resolution": "128x128"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "batch_per_gpu": 1,
+    "case": "3dgs_train",
+    "group": "graphics",
+    "ranks": 1,
+    "scope": "3DGS Train (L1+SSIM+AdamW)",
+    "spec": {
+      "dtype": "float32",
+      "resolution": "128x128"
+    },
+    "training_model": "3dgs_train",
+    "workload_mode": "train"
+  },
+  {
+    "case": "2dgs_infer",
+    "group": "graphics",
+    "scope": "2DGS Surfels (16K, 128x128)",
+    "spec": {
+      "dtype": "float32",
+      "resolution": "128x128"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "batch_per_gpu": 1,
+    "case": "2dgs_train",
+    "group": "graphics",
+    "ranks": 1,
+    "scope": "2DGS Train (Normal+Depth Reg)",
+    "spec": {
+      "dtype": "float32",
+      "resolution": "128x128"
+    },
+    "training_model": "2dgs_train",
+    "workload_mode": "train"
+  },
+  {
+    "case": "4dgs_infer",
+    "group": "graphics",
+    "scope": "4DGS HexPlane (16K, 128x128)",
+    "spec": {
+      "dtype": "float32",
+      "resolution": "128x128"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "batch_per_gpu": 1,
+    "case": "4dgs_train",
+    "group": "graphics",
+    "ranks": 1,
+    "scope": "4DGS Train (HexPlane+TV+AdamW)",
+    "spec": {
+      "dtype": "float32",
+      "resolution": "128x128"
+    },
+    "training_model": "4dgs_train",
+    "workload_mode": "train"
+  },
+  {
+    "case": "scaffold_gs_infer",
+    "group": "graphics",
+    "scope": "Scaffold-GS (2K Anchors -> 16K)",
+    "spec": {
+      "dtype": "float32",
+      "resolution": "128x128"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "batch_per_gpu": 1,
+    "case": "scaffold_gs_train",
+    "group": "graphics",
+    "ranks": 1,
+    "scope": "Scaffold-GS Train (View MLPs)",
+    "spec": {
+      "dtype": "float32",
+      "resolution": "128x128"
+    },
+    "training_model": "scaffold_gs_train",
+    "workload_mode": "train"
+  },
+  {
+    "case": "instant_ngp_infer",
+    "group": "graphics",
+    "scope": "Instant-NGP HashGrid NeRF",
+    "spec": {
+      "batch_size": 1024,
+      "dtype": "float32"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "batch_per_gpu": 1024,
+    "case": "instant_ngp_train",
+    "group": "graphics",
+    "ranks": 1,
+    "scope": "Instant-NGP Train (12-Level Hash)",
+    "spec": {
+      "batch_size": 1024,
+      "dtype": "float32"
+    },
+    "training_model": "instant_ngp_train",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16384,
+    "case": "siren_sdf_train",
+    "group": "graphics",
+    "ranks": 1,
+    "scope": "SIREN Neural SDF + Eikonal",
+    "spec": {
+      "batch_size": 16384,
+      "dtype": "float32"
+    },
+    "training_model": "siren_sdf_train",
+    "workload_mode": "train"
+  },
+  {
+    "case": "pointnet2_infer",
+    "group": "graphics",
+    "scope": "PointNet++ 3-Stage SA (2048 pts)",
+    "spec": {
+      "batch_size": 4,
+      "dtype": "float32"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "case": "point_transformer_infer",
+    "group": "graphics",
+    "scope": "Point Transformer 3D Vector Attn",
+    "spec": {
+      "batch_size": 4,
+      "dtype": "float32"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "case": "triplane_lrm_infer",
+    "group": "graphics",
+    "scope": "LRM Triplane 3D Decoder (BF16)",
+    "spec": {
+      "batch_size": 2,
+      "dtype": "bfloat16"
+    },
+    "workload_mode": "infer"
   }
 ]

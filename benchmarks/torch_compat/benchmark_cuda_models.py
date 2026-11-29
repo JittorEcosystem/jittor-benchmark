@@ -119,11 +119,27 @@ DASHBOARD_STOCK_WORKLOADS = frozenset((
     "bert_base_train", "bert_base_infer",
 ))
 
+# 14 3DGS, 3DGS-variant, and CV/CG neural graphics workloads tracked in group "graphics".
+DASHBOARD_GRAPHICS_WORKLOADS = frozenset((
+    "3dgs_infer", "3dgs_train",
+    "2dgs_infer", "2dgs_train",
+    "4dgs_infer", "4dgs_train",
+    "scaffold_gs_infer", "scaffold_gs_train",
+    "instant_ngp_infer", "instant_ngp_train",
+    "siren_sdf_train",
+    "pointnet2_infer", "point_transformer_infer", "triplane_lrm_infer",
+))
+
 
 def parse_args():
+    all_workloads = list_workloads()
     stock_cases = {
-        case["name"]: case for case in list_workloads()
+        case["name"]: case for case in all_workloads
         if case["name"] in DASHBOARD_STOCK_WORKLOADS
+    }
+    graphics_cases = {
+        case["name"]: case for case in all_workloads
+        if case["name"] in DASHBOARD_GRAPHICS_WORKLOADS
     }
     stock_single = list(stock_cases)
     stock_dual = {
@@ -131,15 +147,16 @@ def parse_args():
         for name, case in stock_cases.items() if case["mode"] == "train"
     }
     stock_cases.update(stock_dual)
+    stock_cases.update(graphics_cases)
     groups = {"wan": list(WAN_CASES), "stock": stock_single, "stock-dual": list(stock_dual),
-              "training": list(TRAINING_CASES)}
+              "graphics": list(graphics_cases), "training": list(TRAINING_CASES)}
     groups["ecosystem"] = list(MODEL_CASES)
     groups["all"] = list(itertools.chain.from_iterable(groups.values()))
     for name, case in MODEL_CASES.items():
         groups.setdefault(case.group, []).append(name)
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--case", action="append", metavar="NAME",
-                        help="a preset or group, including wan, stock, stock-dual, training, ecosystem, all")
+                        help="a preset or group, including wan, stock, stock-dual, graphics, training, ecosystem, all")
     parser.add_argument("--list", action="store_true", help="list presets without loading model dependencies")
     parser.add_argument("--checkpoint", type=Path, help="local TI2V-5B Diffusers snapshot")
     for variant in ("t2v", "i2v"):
@@ -186,7 +203,7 @@ def parse_args():
     parser.add_argument("--cache-dir", type=Path, help="isolated Jittor benchmark cache")
     args = parser.parse_args()
     if args.list:
-        for group in ("wan", "stock", "stock-dual", "training"):
+        for group in ("wan", "stock", "stock-dual", "graphics", "training"):
             for name in groups[group]:
                 print(f"{group:<9} {name}")
         for name, case in MODEL_CASES.items():

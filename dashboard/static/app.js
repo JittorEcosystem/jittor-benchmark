@@ -11,7 +11,7 @@ const controls = {
 const groupNames = {
   cv: "计算机视觉", nlp: "NLP 与语言模型", multimodal: "多模态与生成",
   audio: "语音与音频", "graph-time": "图与时序",
-  wan: "Wan 视频", stock: "兼容层工作负载", training: "训练矩阵",
+  wan: "Wan 视频", stock: "兼容层工作负载", graphics: "3DGS 与图形学", training: "训练矩阵",
 };
 const modeNames = { eager: "PyTorch eager", compiled: "PyTorch compiled", jittor: "Jittor" };
 const jittorModeNames = { jittor_compiled: "Jittor compiled", jittor_eager: "Jittor eager" };

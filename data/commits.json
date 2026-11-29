@@ -142,5 +142,50 @@
     "sha": "ce217da6e6daf85bb5bd18f8929b415f56110617",
     "short_sha": "ce217da6e",
     "subject": "perf(cuda): fuse GELU_BIAS epilogue, CSE silu in step capture, and vectorize strided4d fast_cat2"
+  },
+  {
+    "author_date": 1795962174.0,
+    "committed_at": 1795964049.0,
+    "first_seen": 1795965302.564058,
+    "last_seen": 1795966207.1624935,
+    "sha": "4372e177ad4728e2b6c46a5b7780f4dc36b67226",
+    "short_sha": "4372e177a",
+    "subject": "perf(cuda): fuse eager matmul-softmax-matmul attention into nn.fused_attention during StepCapture"
+  },
+  {
+    "author_date": 1795965610.0,
+    "committed_at": 1795965768.0,
+    "first_seen": 1795966428.7851892,
+    "last_seen": 1795967119.7667696,
+    "sha": "c61210e7c32d307022411fbe591f0fd0f2c8737b",
+    "short_sha": "c61210e7c",
+    "subject": "perf(cuda): autotune FP32 bias_as_c and workspace-transposed NN cuBLASLt linear kernels"
+  },
+  {
+    "author_date": 1795966796.0,
+    "committed_at": 1795966796.0,
+    "first_seen": 1795968024.141206,
+    "last_seen": 1795969952.0427277,
+    "sha": "d94d464124d928285fe49ed5d73af8e0247b50ec",
+    "short_sha": "d94d46412",
+    "subject": "fix(compat): guard sdpa_decode fast-path to kv_len > 1"
+  },
+  {
+    "author_date": 1795969326.0,
+    "committed_at": 1795969326.0,
+    "first_seen": 1795969915.5064392,
+    "last_seen": 1795970446.376113,
+    "sha": "818827d506640c8975a75f3418c87b0be8a8d311",
+    "short_sha": "818827d50",
+    "subject": "perf(cuda): add fused L2 cdist kernel and generalize block-radix topk"
+  },
+  {
+    "author_date": 1795970306.0,
+    "committed_at": 1795970306.0,
+    "first_seen": 1795970916.2919836,
+    "last_seen": 1795971634.2060175,
+    "sha": "0512a68926ddebc0f8909d662f7138ad887ffb1f",
+    "short_sha": "0512a6892",
+    "subject": "perf(cuda): fuse ReLU/tiny-K linear, enable FP16/BF16 cuDNN conv_transpose2d, expand fast_cat_n to 32, accept strided grads in fused_adamw"
   }
 ]

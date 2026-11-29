@@ -1915,6 +1915,8 @@ class LoRAFinetuneBF16(Workload):
                 "hidden": self.hidden, "lora_rank": self.rank}
 
 
+from graphics_workloads import GRAPHICS_WORKLOADS
+
 WORKLOADS = {cls.name: cls for cls in (
     # Real models (Transformers / Diffusers / Vision)
     Qwen3Prefill, Qwen3PrefillLong, Qwen3Decode, Qwen3DecodeStatic,
@@ -1923,6 +1925,8 @@ WORKLOADS = {cls.name: cls for cls in (
     SD15Sample, SD15VAEDecode, SD15Train, DDPMTrain,
     ResNet50Infer, ResNet50InferB1, ResNet50Train, ViTB16Train,
     BertBaseTrain, BertBaseInfer,
+    # 3DGS, 3DGS variants, and CV/CG neural graphics workloads
+    *GRAPHICS_WORKLOADS,
     # Torch-compat operators (25 high-frequency primitives)
     OpMatmulBF16, OpLinearBF16, OpConv2dFP16, OpConvTranspose2dFP16,
     OpRMSNormBF16, OpLayerNormFP32, OpGroupNormFP16,
