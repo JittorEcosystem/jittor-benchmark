@@ -295,5 +295,14 @@
     "sha": "b6b2c145bc3d9fc305fdedd5e6fe4c2da33c3431",
     "short_sha": "b6b2c145b",
     "subject": "perf(cuda): fix FP16 split-K reduction, add vec4 tiny-K & small-MLP FP32 kernels, extend GELU-tanh/half bias-grad fusion"
+  },
+  {
+    "author_date": 1796010514.0,
+    "committed_at": 1796010514.0,
+    "first_seen": 1796012107.409066,
+    "last_seen": 1796012718.3923044,
+    "sha": "33512b475c9f9dae08b62a30671fc7e3312b5c3a",
+    "short_sha": "33512b475",
+    "subject": "perf(cuda): add BF16/FP16 row-reuse depthwise fwd/bwd, block FilterGrad, 32MB BF16 Lt workspace, and hoisted SDPA scale"
   }
 ]
