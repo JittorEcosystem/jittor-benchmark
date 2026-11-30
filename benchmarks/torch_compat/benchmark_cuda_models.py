@@ -690,7 +690,7 @@ def warm_up(job, call, settle=None):
 
 
 def native_graphs(job):
-    if job.get("torch_mode") != "compiled":
+    if job.get("torch_mode") != "compiled" or job.get("uncompilable"):
         return None
     from torch._dynamo.utils import counters
 
