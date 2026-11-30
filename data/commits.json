@@ -153,6 +153,15 @@
     "subject": "perf(cuda): fuse eager matmul-softmax-matmul attention into nn.fused_attention during StepCapture"
   },
   {
+    "author_date": 1795964893.0,
+    "committed_at": 1795964893.0,
+    "first_seen": 1796022551.6070533,
+    "last_seen": 1796024899.4266558,
+    "sha": "3ee1d102d9fec80667ddd9298f99404642a68254",
+    "short_sha": "3ee1d102d",
+    "subject": "Merge pull request #18321 from uyzhang/chore/retire-main-benchmarks"
+  },
+  {
     "author_date": 1795965610.0,
     "committed_at": 1795965768.0,
     "first_seen": 1795966428.7851892,
