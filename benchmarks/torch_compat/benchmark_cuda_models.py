@@ -1564,13 +1564,15 @@ def main():
     args = parse_args()
     if args.output_dir:
         output = args.output_dir.resolve()
-        output.mkdir(parents=True)
+        if (output / "results.json").exists():
+            raise FileExistsError(f"Output directory already contains results.json: {output}")
+        output.mkdir(parents=True, exist_ok=True)
     else:
         parent = state_root().resolve() / "wan22-benchmark"
         parent.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-")
         output = Path(tempfile.mkdtemp(prefix=stamp, dir=parent))
-    (output / "tmp").mkdir()
+    (output / "tmp").mkdir(exist_ok=True)
     print(f"Results in {output}", flush=True)
     # DataLoader creates Unix sockets below TMPDIR. Use a short alias while
     # keeping the actual temporary files with the benchmark state.
