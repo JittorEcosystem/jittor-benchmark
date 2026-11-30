@@ -268,5 +268,32 @@
     "sha": "7e82faf13dcf87fa37c45eb50e408209df51ccc4",
     "short_sha": "7e82faf13",
     "subject": "perf(cuda): optimize grid_sample fwd/bwd and thin-output FP32 linear"
+  },
+  {
+    "author_date": 1796001087.0,
+    "committed_at": 1796001087.0,
+    "first_seen": 1796001910.4971144,
+    "last_seen": 1796003492.864457,
+    "sha": "ef6b9b64387e9f616189c6d44448a676def8d7ce",
+    "short_sha": "ef6b9b643",
+    "subject": "perf(cuda): fix NHWC cuDNN conv epilogue, wire capture hooks, and tune BF16/FP16 cuBLASLt"
+  },
+  {
+    "author_date": 1796002393.0,
+    "committed_at": 1796002393.0,
+    "first_seen": 1796003114.1748362,
+    "last_seen": 1796005336.7445815,
+    "sha": "c175f747553839c7148997d1fbe95cf7839d559d",
+    "short_sha": "c175f7475",
+    "subject": "perf(cuda): use lightweight probe and HEURISTICS_CHOICE in cuDNN conv epilogue"
+  },
+  {
+    "author_date": 1796003891.0,
+    "committed_at": 1796004366.0,
+    "first_seen": 1796005174.4057224,
+    "last_seen": 1796005424.4388824,
+    "sha": "b6b2c145bc3d9fc305fdedd5e6fe4c2da33c3431",
+    "short_sha": "b6b2c145b",
+    "subject": "perf(cuda): fix FP16 split-K reduction, add vec4 tiny-K & small-MLP FP32 kernels, extend GELU-tanh/half bias-grad fusion"
   }
 ]
