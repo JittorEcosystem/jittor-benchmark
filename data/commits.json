@@ -291,7 +291,7 @@
     "author_date": 1796003891.0,
     "committed_at": 1796004366.0,
     "first_seen": 1796005174.4057224,
-    "last_seen": 1796005424.4388824,
+    "last_seen": 1796005640.289698,
     "sha": "b6b2c145bc3d9fc305fdedd5e6fe4c2da33c3431",
     "short_sha": "b6b2c145b",
     "subject": "perf(cuda): fix FP16 split-K reduction, add vec4 tiny-K & small-MLP FP32 kernels, extend GELU-tanh/half bias-grad fusion"
