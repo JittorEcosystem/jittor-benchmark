@@ -241,5 +241,32 @@
     "sha": "26715b1482c7ea0e54052d8b705dae242a2d2826",
     "short_sha": "26715b148",
     "subject": "fix(core): clear old Var::holder in VarHolder::start_grad and unwrap CloneOp in fusable gather lowering"
+  },
+  {
+    "author_date": 1795994220.0,
+    "committed_at": 1795994220.0,
+    "first_seen": 1795994941.5700462,
+    "last_seen": 1795996319.9105346,
+    "sha": "a7a01d4419cc13bf6391295e1fbc6930586ce0c8",
+    "short_sha": "a7a01d441",
+    "subject": "CUDA: host-read-free scalar lookup and zero-atomic small-axis reductions"
+  },
+  {
+    "author_date": 1795995357.0,
+    "committed_at": 1795995357.0,
+    "first_seen": 1795997089.7288342,
+    "last_seen": 1795998294.0767813,
+    "sha": "c973f384520b9c24728f7681eca845305f259910",
+    "short_sha": "c973f3845",
+    "subject": "CUDA/NCCL: enable captured DDP 1MB first-bucket overlap and BF16/FP16 bucketed all-reduce"
+  },
+  {
+    "author_date": 1795996541.0,
+    "committed_at": 1795996541.0,
+    "first_seen": 1795997186.5749824,
+    "last_seen": 1795999044.1303368,
+    "sha": "7e82faf13dcf87fa37c45eb50e408209df51ccc4",
+    "short_sha": "7e82faf13",
+    "subject": "perf(cuda): optimize grid_sample fwd/bwd and thin-output FP32 linear"
   }
 ]
