@@ -5,12 +5,15 @@ from collections import defaultdict
 from contextlib import contextmanager
 import fcntl
 import json
+import math
 import os
 from pathlib import Path
 import re
 import sqlite3
+import statistics
 import subprocess
 import tempfile
+import time
 
 from . import live
 from .priorities import priority_schedule, valid_weight
@@ -21,7 +24,9 @@ if not (DEFAULT_DATA / "catalog.json").is_file():
     DEFAULT_DATA = Path("data")
 DEFAULT_DB = DEFAULT_DATA / "benchmark.db"
 DATA_FILES = ("runs.jsonl", "catalog.json", "priorities.json", "commits.json", "baseline_progress.json")
+OPTIONAL_DATA_FILES = ("opinfo_runs.jsonl",)
 TABLES = ("meta", "catalog", "commits", "runs", "case_runs", "mode_metrics", "priorities")
+OPINFO_TABLES = ("opinfo_runs", "opinfo_results")
 SCHEMA_VERSION = 1
 
 SCHEMA = """
@@ -60,9 +65,28 @@ CREATE TABLE IF NOT EXISTS mode_metrics (
 CREATE TABLE IF NOT EXISTS priorities (
     model TEXT PRIMARY KEY, weight REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS opinfo_runs (
+    run_id TEXT PRIMARY KEY, name TEXT NOT NULL, updated REAL NOT NULL,
+    sha TEXT, dirty INTEGER, device TEXT, dtype TEXT, scale TEXT,
+    execution_mode TEXT, gpu TEXT, gpu_exclusive INTEGER NOT NULL,
+    torch_version TEXT, jittor_version TEXT, jittor_cuda TEXT,
+    total INTEGER NOT NULL, compared_count INTEGER NOT NULL,
+    skipped_count INTEGER NOT NULL, error_count INTEGER NOT NULL,
+    meta_json TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS opinfo_results (
+    run_id TEXT NOT NULL, op_name TEXT NOT NULL, domain TEXT NOT NULL,
+    shape TEXT, status TEXT NOT NULL, torch_ms REAL, jittor_ms REAL,
+    jittor_first_ms REAL, speedup REAL, agree INTEGER,
+    error TEXT, reason TEXT, runtime TEXT, ord INTEGER NOT NULL,
+    PRIMARY KEY (run_id, op_name),
+    FOREIGN KEY (run_id) REFERENCES opinfo_runs(run_id) ON DELETE CASCADE
+);
 CREATE INDEX IF NOT EXISTS case_runs_case_finished ON case_runs(case_id, finished_at DESC);
 CREATE INDEX IF NOT EXISTS case_runs_sha_case ON case_runs(sha, case_id);
 CREATE INDEX IF NOT EXISTS runs_updated ON runs(updated DESC);
+CREATE INDEX IF NOT EXISTS opinfo_results_domain ON opinfo_results(run_id, domain);
+CREATE INDEX IF NOT EXISTS opinfo_runs_updated ON opinfo_runs(updated DESC);
 """
 
 CASE_FIELDS = ("gpu_exclusive", "workload_mode", "ranks", "statistic", "baseline", "baseline_ms",
@@ -272,12 +296,277 @@ def observed_spans(runs):
     return [(sha, *span) for sha, span in spans.items()]
 
 
+def _has_table(conn, name):
+    return bool(conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)).fetchone())
+
+
+def summarize_opinfo_results(results):
+    compared = [row for row in results if row["status"] == "ok"]
+    speedups = [row["speedup"] for row in compared if row.get("speedup") and row["speedup"] > 0]
+    faster = sum(1 for val in speedups if val > 1.0)
+    slower = len(speedups) - faster
+    mismatches = sum(1 for row in compared if row.get("agree") is False)
+    skipped = sum(1 for row in results if row["status"] == "skipped")
+    errors = sum(1 for row in results if row["status"] == "error")
+    geomean = math.exp(sum(math.log(val) for val in speedups) / len(speedups)) if speedups else None
+    med = statistics.median(speedups) if speedups else None
+
+    by_domain = defaultdict(list)
+    for row in results:
+        by_domain[row["domain"]].append(row)
+    domains = []
+    for domain in sorted(by_domain):
+        items = by_domain[domain]
+        dom_ok = [item for item in items if item["status"] == "ok"]
+        dom_sp = [item["speedup"] for item in dom_ok if item.get("speedup") and item["speedup"] > 0]
+        dom_faster = sum(1 for val in dom_sp if val > 1.0)
+        dom_slower = len(dom_sp) - dom_faster
+        dom_geo = math.exp(sum(math.log(val) for val in dom_sp) / len(dom_sp)) if dom_sp else None
+        dom_med = statistics.median(dom_sp) if dom_sp else None
+        worst = min(dom_ok, key=lambda item: item["speedup"] if item.get("speedup") else float("inf"), default=None)
+        domains.append({
+            "domain": domain,
+            "total": len(items),
+            "compared": len(dom_ok),
+            "faster": dom_faster,
+            "slower": dom_slower,
+            "mismatches": sum(1 for item in dom_ok if item.get("agree") is False),
+            "skipped": sum(1 for item in items if item["status"] == "skipped"),
+            "errors": sum(1 for item in items if item["status"] == "error"),
+            "geomean_speedup": dom_geo,
+            "median_speedup": dom_med,
+            "slowest_op": worst["name"] if worst else None,
+            "slowest_speedup": worst["speedup"] if worst else None,
+        })
+
+    return {
+        "total": len(results),
+        "compared": len(compared),
+        "faster": faster,
+        "slower": slower,
+        "mismatches": mismatches,
+        "skipped": skipped,
+        "errors": errors,
+        "geomean_speedup": geomean,
+        "median_speedup": med,
+        "domains": domains,
+    }
+
+
+def normalize_opinfo_document(document, *, run_id=None, name=None):
+    """Normalize either a raw bench_opinfo.py JSON report or a stored opinfo_run dict."""
+    if "results" in document and "id" in document:
+        return document
+    meta = dict(document.get("meta") or {})
+    device = meta.get("device") or "cuda"
+    dtype = meta.get("dtype") or "float32"
+    scale = meta.get("scale") or "medium"
+    updated = meta.get("finished_at")
+    if updated is None:
+        updated = time.time()
+    resolved_id = run_id or meta.get("run_id") or f"opinfo-{device}-{dtype}-{scale}-{int(updated)}"
+    resolved_name = name or meta.get("name") or f"OpInfo ({device} · {dtype} · {scale})"
+    exclusivity = meta.get("gpu_exclusivity")
+    gpu_exclusive = bool(isinstance(exclusivity, dict) and exclusivity.get("verified") is True)
+
+    results = []
+    seen = set()
+    for row in document.get("compared") or []:
+        t_ms = row.get("torch_ms")
+        j_ms = row.get("jittor_ms")
+        speedup = row.get("speedup")
+        if speedup is None and t_ms and j_ms and t_ms > 0 and j_ms > 0:
+            speedup = t_ms / j_ms
+        elif speedup is None and row.get("ratio") and row["ratio"] > 0:
+            speedup = 1.0 / row["ratio"]
+        entry = {
+            "name": row["name"],
+            "domain": row.get("domain") or "unknown",
+            "shape": row.get("shape") or "",
+            "status": "ok",
+            "torch_ms": t_ms,
+            "jittor_ms": j_ms,
+            "jittor_first_ms": row.get("jittor_first_ms"),
+            "speedup": speedup,
+            "agree": bool(row.get("agree", True)),
+            "error": None,
+            "reason": None,
+            "runtime": None,
+        }
+        results.append(entry)
+        seen.add(entry["name"])
+    for row in document.get("skipped") or []:
+        if row["name"] in seen:
+            continue
+        results.append({
+            "name": row["name"],
+            "domain": row.get("domain") or "unknown",
+            "shape": "",
+            "status": "skipped",
+            "torch_ms": None,
+            "jittor_ms": None,
+            "jittor_first_ms": None,
+            "speedup": None,
+            "agree": None,
+            "error": None,
+            "reason": row.get("reason"),
+            "runtime": None,
+        })
+        seen.add(row["name"])
+    for row in document.get("errors") or []:
+        if row["name"] in seen:
+            continue
+        results.append({
+            "name": row["name"],
+            "domain": row.get("domain") or "unknown",
+            "shape": "",
+            "status": "error",
+            "torch_ms": None,
+            "jittor_ms": None,
+            "jittor_first_ms": None,
+            "speedup": None,
+            "agree": None,
+            "error": row.get("error"),
+            "reason": None,
+            "runtime": row.get("runtime"),
+        })
+        seen.add(row["name"])
+
+    return {
+        "id": resolved_id,
+        "name": resolved_name,
+        "updated": float(updated),
+        "sha": meta.get("sha"),
+        "dirty": meta.get("dirty"),
+        "device": device,
+        "dtype": dtype,
+        "scale": scale,
+        "execution_mode": meta.get("execution_mode") or "eager",
+        "gpu": meta.get("gpu"),
+        "gpu_exclusive": gpu_exclusive,
+        "versions": {
+            "torch": meta.get("torch_version"),
+            "jittor": meta.get("jittor_version"),
+            "jittor_cuda": meta.get("jittor_cuda"),
+        },
+        "total": int(meta.get("total") or len(results)),
+        "compared_count": sum(1 for row in results if row["status"] == "ok"),
+        "skipped_count": sum(1 for row in results if row["status"] == "skipped"),
+        "error_count": sum(1 for row in results if row["status"] == "error"),
+        "meta": meta,
+        "results": results,
+    }
+
+
+def store_opinfo_runs(conn, opinfo_runs):
+    for raw in sorted(opinfo_runs, key=lambda item: item["id"]):
+        run = normalize_opinfo_document(raw)
+        versions = run.get("versions") or {}
+        conn.execute("""
+            INSERT INTO opinfo_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(run_id) DO UPDATE SET
+                name = excluded.name, updated = excluded.updated, sha = excluded.sha,
+                dirty = excluded.dirty, device = excluded.device, dtype = excluded.dtype,
+                scale = excluded.scale, execution_mode = excluded.execution_mode,
+                gpu = excluded.gpu, gpu_exclusive = excluded.gpu_exclusive,
+                torch_version = excluded.torch_version, jittor_version = excluded.jittor_version,
+                jittor_cuda = excluded.jittor_cuda, total = excluded.total,
+                compared_count = excluded.compared_count, skipped_count = excluded.skipped_count,
+                error_count = excluded.error_count, meta_json = excluded.meta_json
+            WHERE excluded.updated >= opinfo_runs.updated
+            """, (
+            run["id"], run["name"], run["updated"], run.get("sha"),
+            None if run.get("dirty") is None else int(bool(run["dirty"])),
+            run.get("device"), run.get("dtype"), run.get("scale"),
+            run.get("execution_mode") or "eager", run.get("gpu"), int(bool(run.get("gpu_exclusive"))),
+            versions.get("torch"), versions.get("jittor"), versions.get("jittor_cuda"),
+            run["total"], run["compared_count"], run["skipped_count"], run["error_count"],
+            json_text(run.get("meta") or {}),
+        ))
+        if not conn.execute("SELECT changes()").fetchone()[0]:
+            continue
+        conn.execute("DELETE FROM opinfo_results WHERE run_id = ?", (run["id"],))
+        conn.executemany(
+            "INSERT INTO opinfo_results VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            ((
+                run["id"], item["name"], item["domain"], item.get("shape") or "",
+                item["status"], item.get("torch_ms"), item.get("jittor_ms"),
+                item.get("jittor_first_ms"), item.get("speedup"),
+                None if item.get("agree") is None else int(bool(item["agree"])),
+                item.get("error"), item.get("reason"), item.get("runtime"), order,
+            ) for order, item in enumerate(run["results"])),
+        )
+
+
+def get_opinfo_runs(conn, *, include_summary=True):
+    if not _has_table(conn, "opinfo_runs"):
+        return []
+    by_run = defaultdict(list)
+    for row in conn.execute("SELECT * FROM opinfo_results ORDER BY run_id, ord"):
+        by_run[row["run_id"]].append({
+            "name": row["op_name"],
+            "domain": row["domain"],
+            "shape": row["shape"],
+            "status": row["status"],
+            "torch_ms": row["torch_ms"],
+            "jittor_ms": row["jittor_ms"],
+            "jittor_first_ms": row["jittor_first_ms"],
+            "speedup": row["speedup"],
+            "agree": None if row["agree"] is None else bool(row["agree"]),
+            "error": row["error"],
+            "reason": row["reason"],
+            "runtime": row["runtime"],
+        })
+    output = []
+    for row in conn.execute("SELECT * FROM opinfo_runs ORDER BY updated DESC, run_id"):
+        results = by_run[row["run_id"]]
+        entry = {
+            "id": row["run_id"],
+            "name": row["name"],
+            "updated": row["updated"],
+            "sha": row["sha"],
+            "dirty": None if row["dirty"] is None else bool(row["dirty"]),
+            "device": row["device"],
+            "dtype": row["dtype"],
+            "scale": row["scale"],
+            "execution_mode": row["execution_mode"],
+            "gpu": row["gpu"],
+            "gpu_exclusive": bool(row["gpu_exclusive"]),
+            "versions": {
+                "torch": row["torch_version"],
+                "jittor": row["jittor_version"],
+                "jittor_cuda": row["jittor_cuda"],
+            },
+            "total": row["total"],
+            "compared_count": row["compared_count"],
+            "skipped_count": row["skipped_count"],
+            "error_count": row["error_count"],
+            "meta": json.loads(row["meta_json"]),
+            "results": results,
+        }
+        if include_summary:
+            entry["summary"] = summarize_opinfo_results(results)
+        output.append(entry)
+    return output
+
+
 def refresh_metadata(conn, baseline, known_commits, jittor_root):
-    spans = conn.execute("""
+    spans = list(conn.execute("""
         SELECT sha, min(coalesce(finished_at, updated)), max(coalesce(finished_at, updated))
         FROM case_runs JOIN runs USING (run_id)
         WHERE sha IS NOT NULL AND sha <> '' GROUP BY sha
-        """)
+        """))
+    if _has_table(conn, "opinfo_runs"):
+        op_spans = list(conn.execute("""
+            SELECT sha, min(updated), max(updated)
+            FROM opinfo_runs
+            WHERE sha IS NOT NULL AND sha <> '' GROUP BY sha
+            """))
+        merged = {}
+        for sha, first, last in spans + op_spans:
+            prev = merged.get(sha)
+            merged[sha] = (first, last) if prev is None else (min(prev[0], first), max(prev[1], last))
+        spans = [(sha, first, last) for sha, (first, last) in merged.items()]
     commits = commit_records(spans, known_commits, jittor_root)
     conn.executemany("INSERT OR REPLACE INTO commits VALUES (?, ?, ?, ?, ?, ?, ?)",
                      (tuple(row[key] for key in COMMIT_FIELDS) for row in commits))
@@ -310,6 +599,12 @@ def write_file(path, content):
 def _export(conn, data_dir):
     runs = sorted(get_runs(conn), key=lambda row: row["id"])
     write_file(data_dir / "runs.jsonl", "".join(json_text(run) + "\n" for run in runs))
+    opinfo_runs = sorted(get_opinfo_runs(conn, include_summary=False), key=lambda row: row["id"])
+    opinfo_path = data_dir / "opinfo_runs.jsonl"
+    if opinfo_runs:
+        write_file(opinfo_path, "".join(json_text(run) + "\n" for run in opinfo_runs))
+    else:
+        opinfo_path.unlink(missing_ok=True)
     for name, value in (("catalog.json", get_catalog(conn)), ("priorities.json", get_weights(conn)),
                         ("commits.json", get_commits(conn)), ("baseline_progress.json", get_meta(conn, "baseline_progress"))):
         path = data_dir / name
@@ -347,6 +642,33 @@ def ingest_runs(path, data_dir, runs, *, catalog=None, baseline=None, weights=No
     return len(runs)
 
 
+def ingest_opinfo_runs(path, data_dir, opinfo_runs, *, jittor_root=None):
+    """Upsert OpInfo operator sweep reports and synchronize canonical JSONL."""
+    normalized = [normalize_opinfo_document(item) for item in opinfo_runs]
+    with write_lock(data_dir):
+        catalog = load_catalog(path, data_dir)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with connect(path, writable=True) as conn:
+            conn.executescript(SCHEMA)
+            with conn:
+                if not conn.execute("SELECT 1 FROM catalog LIMIT 1").fetchone():
+                    store_catalog(conn, catalog)
+                if not conn.execute("SELECT 1 FROM meta WHERE key = 'schema_version'").fetchone():
+                    store_weights(conn, read_file(data_dir / "priorities.json", {}))
+                store_opinfo_runs(conn, normalized)
+                baseline = get_meta(conn, "baseline_progress")
+                refresh_metadata(conn, baseline, get_commits(conn), jittor_root)
+            conn.execute("VACUUM")
+            _export(conn, data_dir)
+    return len(normalized)
+
+
+def ingest_opinfo_file(path, data_dir, file_path, *, run_id=None, name=None, jittor_root=None):
+    document = read_file(Path(file_path))
+    record = normalize_opinfo_document(document, run_id=run_id, name=name)
+    return ingest_opinfo_runs(path, data_dir, [record], jittor_root=jittor_root)
+
+
 def ingest(path, data_dir, labs, *, weights_file=None, jittor_root=None):
     catalog = load_catalog(path, data_dir)
     known_ids = []
@@ -367,6 +689,11 @@ def rebuild(path, data_dir):
         baseline = read_file(data_dir / "baseline_progress.json") if (data_dir / "baseline_progress.json").is_file() else None
         with (data_dir / "runs.jsonl").open(encoding="utf-8") as source:
             runs = [json.loads(line) for line in source if line.strip()]
+        opinfo_path = data_dir / "opinfo_runs.jsonl"
+        opinfo_runs = []
+        if opinfo_path.is_file():
+            with opinfo_path.open(encoding="utf-8") as source:
+                opinfo_runs = [json.loads(line) for line in source if line.strip()]
         path.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}.", delete=False) as stream:
             temporary = Path(stream.name)
@@ -377,6 +704,8 @@ def rebuild(path, data_dir):
                     store_catalog(conn, catalog)
                     store_weights(conn, weights)
                     store_runs(conn, live.merge_runs([], runs))
+                    if opinfo_runs:
+                        store_opinfo_runs(conn, opinfo_runs)
                     refresh_metadata(conn, baseline, commits, None)
                 conn.execute("VACUUM")
             temporary.chmod(0o644)
@@ -402,18 +731,29 @@ def counts(conn):
     return {table: conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0] for table in TABLES}
 
 
+def opinfo_counts(conn):
+    if not _has_table(conn, "opinfo_runs"):
+        return {table: 0 for table in OPINFO_TABLES}
+    return {table: conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0] for table in OPINFO_TABLES}
+
+
 def main():
     from . import history
 
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
-    for name in ("ingest", "rebuild", "export", "summary", "commits", "compare"):
+    for name in ("ingest", "ingest-opinfo", "rebuild", "export", "summary", "commits", "compare"):
         action = subparsers.add_parser(name)
         action.add_argument("--db", type=Path, help="database path (defaults to benchmark.db in --data-dir)")
         action.add_argument("--data-dir", type=Path, default=DEFAULT_DATA)
         if name == "ingest":
             action.add_argument("--lab", type=Path, action="append", required=True)
             action.add_argument("--weights-file", type=Path)
+            action.add_argument("--jittor-root", type=Path, default=os.environ.get("JITTOR_ROOT"))
+        if name == "ingest-opinfo":
+            action.add_argument("--file", type=Path, required=True, help="opinfo_results.json path")
+            action.add_argument("--run-id", help="override OpInfo run ID")
+            action.add_argument("--name", help="override display name")
             action.add_argument("--jittor-root", type=Path, default=os.environ.get("JITTOR_ROOT"))
         if name == "compare":
             action.add_argument("--base", required=True)
@@ -424,6 +764,12 @@ def main():
         if args.command == "ingest":
             count = ingest(path, args.data_dir, args.lab, weights_file=args.weights_file, jittor_root=args.jittor_root)
             print(f"Ingested {count} runs into {path}")
+        elif args.command == "ingest-opinfo":
+            count = ingest_opinfo_file(
+                path, args.data_dir, args.file,
+                run_id=args.run_id, name=args.name, jittor_root=args.jittor_root,
+            )
+            print(f"Ingested {count} OpInfo sweep(s) into {path}")
         elif args.command == "rebuild":
             count = rebuild(path, args.data_dir)
             print(f"Rebuilt {path} from {count} runs")
@@ -434,7 +780,8 @@ def main():
             with connect(path) as conn:
                 runs = get_runs(conn)
                 if args.command == "summary":
-                    result = {"tables": counts(conn), "database_bytes": path.stat().st_size,
+                    result = {"tables": counts(conn), "opinfo_tables": opinfo_counts(conn),
+                              "database_bytes": path.stat().st_size,
                               "latest": history.summary(history.latest_rows(runs).values())}
                 else:
                     index = history.CommitHistory(get_catalog(conn), runs, get_commits(conn))

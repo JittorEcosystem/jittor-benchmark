@@ -250,3 +250,56 @@ def test_live_overlay_uses_newer_runs_and_never_writes_db(imported):
     with db.connect(path) as conn:
         assert db.get_runs(conn)[0]["cases"][0]["sha"] == UNKNOWN
         assert all(commit["sha"] != overlay_sha for commit in db.get_commits(conn))
+
+
+def test_opinfo_ingest_rebuild_and_api(imported, tmp_path):
+    path, directory, _, _, sha, _ = imported
+    raw = {
+        "meta": {
+            "run_id": "opinfo-cuda-fp32-medium-test",
+            "total": 4,
+            "device": "cuda",
+            "dtype": "float32",
+            "scale": "medium",
+            "execution_mode": "eager",
+            "finished_at": PAST + 50,
+            "sha": sha,
+            "dirty": False,
+            "gpu": "Test GPU",
+            "torch_version": "2.11.0+cu128",
+            "jittor_version": "2.0.2",
+            "jittor_cuda": "12.8",
+            "gpu_exclusivity": {"verified": True, "gpu_uuids": ["GPU-test"]},
+        },
+        "compared": [
+            {"name": "add", "domain": "pointwise_binary", "shape": "(1024, 1024)",
+             "torch_ms": 0.2, "jittor_ms": 0.1, "jittor_first_ms": 12.0, "ratio": 0.5, "speedup": 2.0, "agree": True},
+            {"name": "svd", "domain": "linalg", "shape": "(64, 64)",
+             "torch_ms": 1.0, "jittor_ms": 2.0, "jittor_first_ms": 25.0, "ratio": 2.0, "speedup": 0.5, "agree": False},
+        ],
+        "skipped": [{"name": "skip_op", "domain": "linalg", "reason": "no recipe"}],
+        "errors": [{"name": "err_op", "domain": "fft", "runtime": "jittor", "error": "boom"}],
+    }
+    report_file = tmp_path / "opinfo_results.json"
+    report_file.write_text(json.dumps(raw), encoding="utf-8")
+    assert db.ingest_opinfo_file(path, directory, report_file) == 1
+    assert (directory / "opinfo_runs.jsonl").is_file()
+    with db.connect(path) as conn:
+        assert db.opinfo_counts(conn) == {"opinfo_runs": 1, "opinfo_results": 4}
+        runs = db.get_opinfo_runs(conn)
+        assert len(runs) == 1
+        summary = runs[0]["summary"]
+        assert summary["compared"] == 2 and summary["faster"] == 1 and summary["slower"] == 1
+        assert summary["mismatches"] == 1 and summary["skipped"] == 1 and summary["errors"] == 1
+        assert summary["geomean_speedup"] == pytest.approx(1.0)
+        assert len(summary["domains"]) == 3
+    with http_server(path) as (get, _):
+        html = get("/")
+        assert b"operators-panel" in html and b"opinfo-heading" in html
+        api = get("/api/opinfo")
+        assert len(api["runs"]) == 1 and api["runs"][0]["id"] == "opinfo-cuda-fp32-medium-test"
+        assert api["runs"][0]["gpu_exclusive"] is True
+    rebuilt = tmp_path / "rebuilt-opinfo.db"
+    db.rebuild(rebuilt, directory)
+    with db.connect(rebuilt) as conn:
+        assert db.get_opinfo_runs(conn) == api["runs"]

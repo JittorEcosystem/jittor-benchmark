@@ -9,7 +9,10 @@ import math
 
 import numpy as np
 
-from workloads import Workload
+try:
+    from .workload_defs.base import Workload
+except ImportError:
+    from workload_defs.base import Workload
 
 
 # --------------------------------------------------------------------------

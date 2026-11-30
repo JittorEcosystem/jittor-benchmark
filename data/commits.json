@@ -340,5 +340,14 @@
     "sha": "4d6c6225492b1f3296de8819ccb45dfa2c994386",
     "short_sha": "4d6c62254",
     "subject": "Optimize CUDA non-last-dim reduce, smem grid_sample bwd, const cat/setitem, warp scatter-add, and argsort"
+  },
+  {
+    "author_date": 1796026657.0,
+    "committed_at": 1796028910.0,
+    "first_seen": 1796030513.6209724,
+    "last_seen": 1796031547.0385172,
+    "sha": "7c114b853665dd78c35e1a557203b6b678951bb8",
+    "short_sha": "7c114b853",
+    "subject": "Optimize FP32 FlashAttention shared-memory occupancy and float4 QKV loads"
   }
 ]

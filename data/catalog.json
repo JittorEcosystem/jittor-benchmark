@@ -186,6 +186,479 @@
     "workload_mode": "infer"
   },
   {
+    "case": "qwen3_prefill_long",
+    "group": "stock",
+    "scope": "Qwen3-0.6B long-context 4096-token prefill (bfloat16)",
+    "workload_mode": "infer"
+  },
+  {
+    "batch_per_gpu": 4,
+    "case": "qwen3_train_bf16",
+    "group": "stock",
+    "ranks": 1,
+    "scope": "Qwen3-0.6B bfloat16 causal-LM training step: forward, backward, AdamW",
+    "training_model": "qwen3_train_bf16",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 4,
+    "case": "moe_block_train_bf16",
+    "group": "stock",
+    "ranks": 1,
+    "scope": "8-expert Top-2 Sparse MoE router + SwiGLU FFN training step (bf16, AdamW)",
+    "training_model": "moe_block_train_bf16",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 4,
+    "case": "lora_finetune_bf16",
+    "group": "stock",
+    "ranks": 1,
+    "scope": "Frozen 4-layer Transformer + LoRA (r=16) adapter fine-tuning (bf16, AdamW)",
+    "training_model": "lora_finetune_bf16",
+    "workload_mode": "train"
+  },
+  {
+    "case": "3dgs_infer",
+    "group": "graphics",
+    "scope": "3DGS (16K Gaussians, 128x128)",
+    "spec": {
+      "dtype": "float32",
+      "resolution": "128x128"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "batch_per_gpu": 1,
+    "case": "3dgs_train",
+    "group": "graphics",
+    "ranks": 1,
+    "scope": "3DGS Train (L1+SSIM+AdamW)",
+    "spec": {
+      "dtype": "float32",
+      "resolution": "128x128"
+    },
+    "training_model": "3dgs_train",
+    "workload_mode": "train"
+  },
+  {
+    "case": "2dgs_infer",
+    "group": "graphics",
+    "scope": "2DGS Surfels (16K, 128x128)",
+    "spec": {
+      "dtype": "float32",
+      "resolution": "128x128"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "batch_per_gpu": 1,
+    "case": "2dgs_train",
+    "group": "graphics",
+    "ranks": 1,
+    "scope": "2DGS Train (Normal+Depth Reg)",
+    "spec": {
+      "dtype": "float32",
+      "resolution": "128x128"
+    },
+    "training_model": "2dgs_train",
+    "workload_mode": "train"
+  },
+  {
+    "case": "4dgs_infer",
+    "group": "graphics",
+    "scope": "4DGS HexPlane (16K, 128x128)",
+    "spec": {
+      "dtype": "float32",
+      "resolution": "128x128"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "batch_per_gpu": 1,
+    "case": "4dgs_train",
+    "group": "graphics",
+    "ranks": 1,
+    "scope": "4DGS Train (HexPlane+TV+AdamW)",
+    "spec": {
+      "dtype": "float32",
+      "resolution": "128x128"
+    },
+    "training_model": "4dgs_train",
+    "workload_mode": "train"
+  },
+  {
+    "case": "scaffold_gs_infer",
+    "group": "graphics",
+    "scope": "Scaffold-GS (2K Anchors -> 16K)",
+    "spec": {
+      "dtype": "float32",
+      "resolution": "128x128"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "batch_per_gpu": 1,
+    "case": "scaffold_gs_train",
+    "group": "graphics",
+    "ranks": 1,
+    "scope": "Scaffold-GS Train (View MLPs)",
+    "spec": {
+      "dtype": "float32",
+      "resolution": "128x128"
+    },
+    "training_model": "scaffold_gs_train",
+    "workload_mode": "train"
+  },
+  {
+    "case": "instant_ngp_infer",
+    "group": "graphics",
+    "scope": "Instant-NGP HashGrid NeRF",
+    "spec": {
+      "batch_size": 1024,
+      "dtype": "float32"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "batch_per_gpu": 1024,
+    "case": "instant_ngp_train",
+    "group": "graphics",
+    "ranks": 1,
+    "scope": "Instant-NGP Train (12-Level Hash)",
+    "spec": {
+      "batch_size": 1024,
+      "dtype": "float32"
+    },
+    "training_model": "instant_ngp_train",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 16384,
+    "case": "siren_sdf_train",
+    "group": "graphics",
+    "ranks": 1,
+    "scope": "SIREN Neural SDF + Eikonal",
+    "spec": {
+      "batch_size": 16384,
+      "dtype": "float32"
+    },
+    "training_model": "siren_sdf_train",
+    "workload_mode": "train"
+  },
+  {
+    "case": "pointnet2_infer",
+    "group": "graphics",
+    "scope": "PointNet++ 3-Stage SA (2048 pts)",
+    "spec": {
+      "batch_size": 4,
+      "dtype": "float32"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "case": "point_transformer_infer",
+    "group": "graphics",
+    "scope": "Point Transformer 3D Vector Attn",
+    "spec": {
+      "batch_size": 4,
+      "dtype": "float32"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "case": "triplane_lrm_infer",
+    "group": "graphics",
+    "scope": "LRM Triplane 3D Decoder (BF16)",
+    "spec": {
+      "batch_size": 2,
+      "dtype": "bfloat16"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "case": "op_matmul_bf16",
+    "group": "ops",
+    "scope": "Batched GEMM torch.matmul, [16, 1024, 1024] bf16",
+    "spec": {
+      "dtype": "bfloat16"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "batch_per_gpu": 64,
+    "case": "op_conv2d_fp16",
+    "group": "ops",
+    "ranks": 1,
+    "scope": "Conv2d 3x3 forward+backward, [64, 256, 56, 56] -> 256 fp16",
+    "spec": {
+      "dtype": "float16"
+    },
+    "training_model": "op_conv2d_fp16",
+    "workload_mode": "train"
+  },
+  {
+    "case": "op_rmsnorm_bf16",
+    "group": "ops",
+    "scope": "Residual add + F.rms_norm, [4, 2048, 2048] bf16",
+    "spec": {
+      "dtype": "bfloat16"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "case": "op_layernorm_fp32",
+    "group": "ops",
+    "scope": "F.layer_norm, [16, 512, 1024] fp32",
+    "spec": {
+      "dtype": "float32"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "case": "op_softmax_bf16",
+    "group": "ops",
+    "scope": "Large-axis F.softmax(dim=-1), [16, 512, 4096] bf16",
+    "spec": {
+      "dtype": "bfloat16"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "case": "op_sdpa_causal_bf16",
+    "group": "ops",
+    "scope": "Causal F.scaled_dot_product_attention, [4, 16, 1024, 128] bf16",
+    "spec": {
+      "dtype": "bfloat16"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "case": "op_swiglu_mlp_bf16",
+    "group": "ops",
+    "scope": "SwiGLU FFN down(silu(gate(x)) * up(x)), [4, 1024, 2048->5504] bf16",
+    "spec": {
+      "dtype": "bfloat16"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "case": "op_rope_bf16",
+    "group": "ops",
+    "scope": "Rotary position embedding (cos/sin rotation), [4, 16, 2048, 128] bf16",
+    "spec": {
+      "dtype": "bfloat16"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "batch_per_gpu": 2048,
+    "case": "op_cross_entropy_vocab",
+    "group": "ops",
+    "ranks": 1,
+    "scope": "Large-vocab F.cross_entropy forward+backward, [2048, 32000] fp32",
+    "spec": {
+      "dtype": "float32"
+    },
+    "training_model": "op_cross_entropy_vocab",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 256,
+    "case": "op_adamw_step",
+    "group": "ops",
+    "ranks": 1,
+    "scope": "AdamW optimizer step over 256 parameter tensors [512, 512]",
+    "spec": {
+      "dtype": "float32"
+    },
+    "training_model": "op_adamw_step",
+    "workload_mode": "train"
+  },
+  {
+    "batch_per_gpu": 4,
+    "case": "op_linear_bf16",
+    "group": "ops",
+    "ranks": 1,
+    "scope": "nn.Linear projection forward+backward, [4, 1024, 2048->2048] bf16",
+    "spec": {
+      "dtype": "bfloat16"
+    },
+    "training_model": "op_linear_bf16",
+    "workload_mode": "train"
+  },
+  {
+    "case": "op_conv_transpose2d_fp16",
+    "group": "ops",
+    "scope": "ConvTranspose2d 4x4 stride 2 upsampling, [16, 128, 64, 64] fp16",
+    "spec": {
+      "dtype": "float16"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "case": "op_groupnorm_fp16",
+    "group": "ops",
+    "scope": "F.group_norm (32 groups), [16, 256, 64, 64] fp16 (UNet/SD hotspot)",
+    "spec": {
+      "dtype": "float16"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "case": "op_gelu_bf16",
+    "group": "ops",
+    "scope": "F.gelu(approximate='tanh'), [16, 512, 4096] bf16",
+    "spec": {
+      "dtype": "bfloat16"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "case": "op_elementwise_chain_bf16",
+    "group": "ops",
+    "scope": "Fused pointwise chain x*sigmoid(x) + y*tanh(z), [16, 1024, 1024] bf16",
+    "spec": {
+      "dtype": "bfloat16"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "case": "op_reduce_sum_mean_fp32",
+    "group": "ops",
+    "scope": "Multi-axis reductions sum + mean + argmax, [32, 1024, 1024] fp32",
+    "spec": {
+      "dtype": "float32"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "case": "op_sort_topk_fp32",
+    "group": "ops",
+    "scope": "torch.topk(k=64) + torch.sort, [64, 8192] fp32 (sampling/routing)",
+    "spec": {
+      "dtype": "float32"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "batch_per_gpu": 4,
+    "case": "op_embedding_bf16",
+    "group": "ops",
+    "ranks": 1,
+    "scope": "Large-vocab nn.Embedding forward+backward, vocab=128000 dim=1024 bf16",
+    "spec": {
+      "dtype": "bfloat16"
+    },
+    "training_model": "op_embedding_bf16",
+    "workload_mode": "train"
+  },
+  {
+    "case": "op_gather_scatter_fp32",
+    "group": "ops",
+    "scope": "torch.gather + scatter_add_, [64, 4096] fp32 (MoE/GNN indexing)",
+    "spec": {
+      "dtype": "float32"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "case": "op_cat_stack_fp32",
+    "group": "ops",
+    "scope": "torch.cat + torch.stack over 8 tensors [16, 256, 256] fp32",
+    "spec": {
+      "dtype": "float32"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "case": "op_transpose_contiguous_bf16",
+    "group": "ops",
+    "scope": "4D attention permute(0,2,1,3).contiguous(), [16, 1024, 16, 128] bf16",
+    "spec": {
+      "dtype": "bfloat16"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "case": "op_pool_interpolate_fp16",
+    "group": "ops",
+    "scope": "F.max_pool2d + F.interpolate(bilinear), [32, 128, 128, 128] fp16",
+    "spec": {
+      "dtype": "float16"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "case": "op_fft_rfft_fp32",
+    "group": "ops",
+    "scope": "torch.fft.rfft + irfft round-trip, [64, 256, 256] fp32",
+    "spec": {
+      "dtype": "float32"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "case": "op_linalg_solve_svd_fp32",
+    "group": "ops",
+    "scope": "Batched torch.linalg.solve + svd, [16, 128, 128] fp32",
+    "spec": {
+      "dtype": "float32"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "batch_per_gpu": 128,
+    "case": "op_clip_grad_norm_fp32",
+    "group": "ops",
+    "ranks": 1,
+    "scope": "torch.nn.utils.clip_grad_norm_ over 128 gradients [256, 256] fp32",
+    "spec": {
+      "dtype": "float32"
+    },
+    "training_model": "op_clip_grad_norm_fp32",
+    "workload_mode": "train"
+  },
+  {
+    "case": "rt_dispatch_micro_ops",
+    "group": "runtime",
+    "scope": "200 chained small tensor ops [64, 64] isolating per-op host dispatch",
+    "spec": {
+      "dtype": "float32"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "batch_per_gpu": 4,
+    "case": "rt_transformer_layer_train",
+    "group": "runtime",
+    "ranks": 1,
+    "scope": "4-layer Decoder Transformer training (RMSNorm+SDPA+SwiGLU+AdamW), shape-stable for eager vs --compile reduce-overhead / CUDA Graph",
+    "spec": {
+      "dtype": "bfloat16"
+    },
+    "training_model": "rt_transformer_layer_train",
+    "workload_mode": "train"
+  },
+  {
+    "case": "rt_alloc_churn",
+    "group": "runtime",
+    "scope": "Multi-size varying allocation/compute/release cycle for allocator throughput",
+    "spec": {
+      "dtype": "float32"
+    },
+    "workload_mode": "infer"
+  },
+  {
+    "case": "rt_h2d_d2h_transfer",
+    "group": "runtime",
+    "scope": "Multi-size H2D + D2H round-trip sweep (64 KB, 4 MB, 32 MB)",
+    "spec": {
+      "dtype": "float32"
+    },
+    "workload_mode": "infer"
+  },
+  {
     "batch_per_gpu": 16,
     "case": "convnext_xlarge.fb_in22k_ft_in1k-r1-b16",
     "group": "training",
@@ -999,164 +1472,6 @@
     "case": "chronos",
     "group": "graph-time",
     "scope": "quantile forecast, float32, checkpoint amazon/chronos-2",
-    "workload_mode": "infer"
-  },
-  {
-    "case": "3dgs_infer",
-    "group": "graphics",
-    "scope": "3DGS (16K Gaussians, 128x128)",
-    "spec": {
-      "dtype": "float32",
-      "resolution": "128x128"
-    },
-    "workload_mode": "infer"
-  },
-  {
-    "batch_per_gpu": 1,
-    "case": "3dgs_train",
-    "group": "graphics",
-    "ranks": 1,
-    "scope": "3DGS Train (L1+SSIM+AdamW)",
-    "spec": {
-      "dtype": "float32",
-      "resolution": "128x128"
-    },
-    "training_model": "3dgs_train",
-    "workload_mode": "train"
-  },
-  {
-    "case": "2dgs_infer",
-    "group": "graphics",
-    "scope": "2DGS Surfels (16K, 128x128)",
-    "spec": {
-      "dtype": "float32",
-      "resolution": "128x128"
-    },
-    "workload_mode": "infer"
-  },
-  {
-    "batch_per_gpu": 1,
-    "case": "2dgs_train",
-    "group": "graphics",
-    "ranks": 1,
-    "scope": "2DGS Train (Normal+Depth Reg)",
-    "spec": {
-      "dtype": "float32",
-      "resolution": "128x128"
-    },
-    "training_model": "2dgs_train",
-    "workload_mode": "train"
-  },
-  {
-    "case": "4dgs_infer",
-    "group": "graphics",
-    "scope": "4DGS HexPlane (16K, 128x128)",
-    "spec": {
-      "dtype": "float32",
-      "resolution": "128x128"
-    },
-    "workload_mode": "infer"
-  },
-  {
-    "batch_per_gpu": 1,
-    "case": "4dgs_train",
-    "group": "graphics",
-    "ranks": 1,
-    "scope": "4DGS Train (HexPlane+TV+AdamW)",
-    "spec": {
-      "dtype": "float32",
-      "resolution": "128x128"
-    },
-    "training_model": "4dgs_train",
-    "workload_mode": "train"
-  },
-  {
-    "case": "scaffold_gs_infer",
-    "group": "graphics",
-    "scope": "Scaffold-GS (2K Anchors -> 16K)",
-    "spec": {
-      "dtype": "float32",
-      "resolution": "128x128"
-    },
-    "workload_mode": "infer"
-  },
-  {
-    "batch_per_gpu": 1,
-    "case": "scaffold_gs_train",
-    "group": "graphics",
-    "ranks": 1,
-    "scope": "Scaffold-GS Train (View MLPs)",
-    "spec": {
-      "dtype": "float32",
-      "resolution": "128x128"
-    },
-    "training_model": "scaffold_gs_train",
-    "workload_mode": "train"
-  },
-  {
-    "case": "instant_ngp_infer",
-    "group": "graphics",
-    "scope": "Instant-NGP HashGrid NeRF",
-    "spec": {
-      "batch_size": 1024,
-      "dtype": "float32"
-    },
-    "workload_mode": "infer"
-  },
-  {
-    "batch_per_gpu": 1024,
-    "case": "instant_ngp_train",
-    "group": "graphics",
-    "ranks": 1,
-    "scope": "Instant-NGP Train (12-Level Hash)",
-    "spec": {
-      "batch_size": 1024,
-      "dtype": "float32"
-    },
-    "training_model": "instant_ngp_train",
-    "workload_mode": "train"
-  },
-  {
-    "batch_per_gpu": 16384,
-    "case": "siren_sdf_train",
-    "group": "graphics",
-    "ranks": 1,
-    "scope": "SIREN Neural SDF + Eikonal",
-    "spec": {
-      "batch_size": 16384,
-      "dtype": "float32"
-    },
-    "training_model": "siren_sdf_train",
-    "workload_mode": "train"
-  },
-  {
-    "case": "pointnet2_infer",
-    "group": "graphics",
-    "scope": "PointNet++ 3-Stage SA (2048 pts)",
-    "spec": {
-      "batch_size": 4,
-      "dtype": "float32"
-    },
-    "workload_mode": "infer"
-  },
-  {
-    "case": "point_transformer_infer",
-    "group": "graphics",
-    "scope": "Point Transformer 3D Vector Attn",
-    "spec": {
-      "batch_size": 4,
-      "dtype": "float32"
-    },
-    "workload_mode": "infer"
-  },
-  {
-    "case": "triplane_lrm_infer",
-    "group": "graphics",
-    "scope": "LRM Triplane 3D Decoder (BF16)",
-    "spec": {
-      "batch_size": 2,
-      "dtype": "bfloat16"
-    },
     "workload_mode": "infer"
   }
 ]

@@ -152,11 +152,12 @@ def main(output, program):
         }
         evidence.update(proof, benchmark_exit_code=child.returncode, source_stable=source_stable)
         write_json(evidence_path, evidence)
-        results_file = output / "results.json"
-        if results_file.exists():
-            document = json.loads(results_file.read_text())
-            document["meta"]["gpu_exclusivity"] = proof
-            write_json(results_file, document)
+        for filename in ("results.json", "opinfo_results.json"):
+            results_file = output / filename
+            if results_file.exists():
+                document = json.loads(results_file.read_text())
+                document["meta"]["gpu_exclusivity"] = proof
+                write_json(results_file, document)
     if not proof["verified"]:
         print(f"GPU or source verification failed. See {evidence_path}", file=sys.stderr)
     return child.returncode or int(not proof["verified"])

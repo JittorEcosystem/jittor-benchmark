@@ -81,3 +81,23 @@ test('computes same-mode eager and compiled speedups separately', () => {
   assert.equal(trainPaired.eager, null);
   assert.ok(Math.abs(trainPaired.compiled - 1.1) < 1e-9);
 });
+
+import { filterOpinfoRows, sortOpinfoRows } from '../dashboard/static/operators.mjs';
+
+test('filters and sorts OpInfo operator sweep rows', () => {
+  const rows = [
+    { name: 'add', domain: 'pointwise_binary', shape: '(1024,)', status: 'ok', torch_ms: 0.2, jittor_ms: 0.1, speedup: 2.0, agree: true },
+    { name: 'svd', domain: 'linalg', shape: '(64, 64)', status: 'ok', torch_ms: 1.0, jittor_ms: 2.0, speedup: 0.5, agree: false },
+    { name: 'rfft', domain: 'fft', shape: '(256,)', status: 'error', torch_ms: null, jittor_ms: null, speedup: null, error: 'boom' },
+    { name: 'skip_me', domain: 'linalg', shape: '', status: 'skipped', torch_ms: null, jittor_ms: null, speedup: null, reason: 'none' },
+  ];
+  assert.deepEqual(filterOpinfoRows(rows, { domain: 'linalg' }).map((r) => r.name), ['svd', 'skip_me']);
+  assert.deepEqual(filterOpinfoRows(rows, { status: 'faster' }).map((r) => r.name), ['add']);
+  assert.deepEqual(filterOpinfoRows(rows, { status: 'slower' }).map((r) => r.name), ['svd']);
+  assert.deepEqual(filterOpinfoRows(rows, { status: 'mismatch' }).map((r) => r.name), ['svd']);
+  assert.deepEqual(filterOpinfoRows(rows, { status: 'error' }).map((r) => r.name), ['rfft']);
+  assert.deepEqual(filterOpinfoRows(rows, { query: '64, 64' }).map((r) => r.name), ['svd']);
+  assert.deepEqual(sortOpinfoRows(rows, 'speedup-asc').map((r) => r.name), ['svd', 'add', 'rfft', 'skip_me']);
+  assert.deepEqual(sortOpinfoRows(rows, 'speedup-desc').map((r) => r.name), ['add', 'svd', 'rfft', 'skip_me']);
+  assert.deepEqual(sortOpinfoRows(rows, 'torch-desc').map((r) => r.name), ['svd', 'add', 'rfft', 'skip_me']);
+});

@@ -34,6 +34,7 @@
         <div class="workload-tabs" role="tablist" aria-label="看板视图">
           <button id="inference-tab" type="button" role="tab" aria-controls="inference-panel" aria-selected="true">推理</button>
           <button id="training-tab" type="button" role="tab" aria-controls="training-panel" aria-selected="false" tabindex="-1">训练</button>
+          <button id="operators-tab" type="button" role="tab" aria-controls="operators-panel" aria-selected="false" tabindex="-1">算子与微基准</button>
           <button id="queue-tab" type="button" role="tab" aria-controls="queue-panel" aria-selected="false" tabindex="-1">待处理</button>
           <button id="history-tab" type="button" role="tab" aria-controls="history-panel" aria-selected="false" tabindex="-1">Commit 历史趋势</button>
         </div>
@@ -65,12 +66,9 @@
               <tr>
                 <th scope="col">模型预设</th>
                 <th scope="col">PyTorch eager</th>
-                <th scope="col">Jittor eager</th>
-                <th scope="col">Eager 加速比</th>
                 <th scope="col">PyTorch compiled</th>
-                <th scope="col">Jittor compiled</th>
-                <th scope="col">Compile 加速比</th>
-                <th scope="col">最快对比</th>
+                <th scope="col">Jittor</th>
+                <th scope="col">加速比</th>
                 <th scope="col">状态</th>
               </tr>
             </thead>
@@ -101,6 +99,75 @@
             </thead>
             <tbody id="training-rows"></tbody>
           </table>
+        </div>
+        <div id="operators-panel" role="tabpanel" aria-labelledby="operators-tab" hidden>
+          <div class="table-scroll" id="operators-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">算子 / 微基准</th>
+                  <th scope="col">PyTorch eager</th>
+                  <th scope="col">PyTorch compiled</th>
+                  <th scope="col">Jittor</th>
+                  <th scope="col">加速比</th>
+                  <th scope="col">状态</th>
+                </tr>
+              </thead>
+              <tbody id="operators-rows"></tbody>
+            </table>
+          </div>
+          <section class="opinfo-section" aria-labelledby="opinfo-heading">
+            <div class="opinfo-header">
+              <div>
+                <h2 id="opinfo-heading">OpInfo 全量算子扫描 (230 算子)</h2>
+                <p id="opinfo-meta" class="history-caption">正在读取 OpInfo 扫描结果…</p>
+              </div>
+              <label class="opinfo-run-label">扫描批次<select id="opinfo-run" disabled></select></label>
+            </div>
+            <div class="opinfo-metrics" id="opinfo-summary"></div>
+            <div class="domain-chips" id="opinfo-domains" aria-label="按算子域筛选"></div>
+            <div class="filters opinfo-filters">
+              <label>算子域<select id="opinfo-domain"><option value="">全部域</option></select></label>
+              <label>结果筛选<select id="opinfo-status">
+                <option value="">全部算子</option>
+                <option value="faster">Jittor 更快 (&gt;1.0×)</option>
+                <option value="slower">Jittor 较慢或持平 (≤1.0×)</option>
+                <option value="mismatch">数值差异</option>
+                <option value="skipped">跳过</option>
+                <option value="error">错误</option>
+              </select></label>
+              <label>排序<select id="opinfo-sort">
+                <option value="speedup-asc">加速比升序（最慢优先）</option>
+                <option value="speedup-desc">加速比降序（最快优先）</option>
+                <option value="torch-desc">PyTorch 耗时降序</option>
+                <option value="jittor-desc">Jittor 耗时降序</option>
+                <option value="name">按名称</option>
+              </select></label>
+              <label class="search">搜索<input id="opinfo-search" type="search" placeholder="算子名、域或张量形状" autocomplete="off"></label>
+            </div>
+            <div class="results-toolbar">
+              <span id="opinfo-visible"></span>
+              <span class="muted">加速比 = PyTorch ms / Jittor ms（大于 1.0× 表示 Jittor 更快）</span>
+            </div>
+            <div class="table-scroll" id="opinfo-table-wrap">
+              <table class="opinfo-table">
+                <thead>
+                  <tr>
+                    <th scope="col">算子名</th>
+                    <th scope="col">所属域</th>
+                    <th scope="col">输入规格</th>
+                    <th scope="col">PyTorch (ms)</th>
+                    <th scope="col">Jittor (ms)</th>
+                    <th scope="col">加速比 (PT/JT)</th>
+                    <th scope="col">首次编译</th>
+                    <th scope="col">数值校验</th>
+                  </tr>
+                </thead>
+                <tbody id="opinfo-rows"></tbody>
+              </table>
+            </div>
+            <p class="empty" id="opinfo-empty" hidden></p>
+          </section>
         </div>
         <div id="queue-panel" role="tabpanel" aria-labelledby="queue-tab" hidden>
           <div id="queue-tasks"><p class="empty">正在读取待处理任务…</p></div>

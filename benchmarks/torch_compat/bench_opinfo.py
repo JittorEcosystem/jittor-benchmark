@@ -752,9 +752,23 @@ def _run_worker(args):
             row["error"] = f"{type(exc).__name__}: {exc}"
         rows.append(row)
 
+    env_meta = {"runtime": args.runtime}
+    try:
+        if args.runtime == "torch":
+            env_meta["torch_version"] = getattr(torch, "__version__", None)
+            if args.device == "cuda" and torch.cuda.is_available():
+                env_meta["gpu"] = torch.cuda.get_device_name(0)
+        else:
+            import jittor as jt
+            env_meta["jittor_version"] = getattr(jt, "__version__", None)
+            env_meta["jittor_cuda"] = getattr(getattr(jt, "compiler", None), "cuda_version", None)
+            if args.device == "cuda" and hasattr(torch, "cuda") and torch.cuda.is_available():
+                env_meta["gpu"] = torch.cuda.get_device_name(0)
+    except Exception:
+        pass
     out_path = Path(args.worker_out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps({"runtime": args.runtime, "rows": rows}, indent=1),
+    out_path.write_text(json.dumps({"runtime": args.runtime, "env": env_meta, "rows": rows}, indent=1),
                         encoding="utf-8")
     return 0
 
@@ -921,6 +935,9 @@ def main():
     parser.add_argument("--repeats", type=int, default=7)
     parser.add_argument("--out", default=None)
     parser.add_argument("--state", default=None)
+    parser.add_argument("--run-id", default=None, help="optional run identifier for dashboard ingestion")
+    parser.add_argument("--execution-mode", choices=("eager", "compiled"), default="eager")
+    parser.add_argument("--gpu-evidence", default=None, help="optional gpu-evidence.json path")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--json", action="store_true")
     # Internal worker mode
@@ -952,6 +969,7 @@ def main():
     (state_dir / "tmp").mkdir(parents=True, exist_ok=True)
 
     worker_results = {}
+    worker_envs = {}
     for runtime, py_exe in (("torch", args.torch_python), ("jittor", args.jittor_python)):
         w_out = out_dir / f"{runtime}_raw.json"
         cmd = [
@@ -972,9 +990,9 @@ def main():
         (out_dir / f"{runtime}.log").write_text(proc.stdout, encoding="utf-8")
         if proc.returncode != 0 or not w_out.is_file():
             raise SystemExit(f"{runtime} worker failed (rc={proc.returncode}); see {out_dir / (runtime + '.log')}")
-        worker_results[runtime] = {
-            r["name"]: r for r in json.loads(w_out.read_text(encoding="utf-8"))["rows"]
-        }
+        doc = json.loads(w_out.read_text(encoding="utf-8"))
+        worker_envs[runtime] = doc.get("env", {})
+        worker_results[runtime] = {r["name"]: r for r in doc["rows"]}
 
     compared, skipped, errors = [], [], []
     tol = 5e-2 if args.dtype in ("bfloat16", "float16") else 1e-2
@@ -987,13 +1005,16 @@ def main():
                             "reason": tr.get("reason") or jr.get("reason")})
             continue
         if tr.get("status") != "ok":
-            errors.append({"name": name, "runtime": "torch", "error": tr.get("error", "unknown")})
+            errors.append({"name": name, "domain": entry["domain"], "runtime": "torch",
+                           "error": tr.get("error", "unknown")})
             continue
         if jr.get("status") != "ok":
-            errors.append({"name": name, "runtime": "jittor", "error": jr.get("error", "unknown")})
+            errors.append({"name": name, "domain": entry["domain"], "runtime": "jittor",
+                           "error": jr.get("error", "unknown")})
             continue
         t_ms, j_ms = tr["median_ms"], jr["median_ms"]
         ratio = (j_ms / t_ms) if t_ms > 0 else None
+        speedup = (t_ms / j_ms) if (t_ms > 0 and j_ms > 0) else None
         tv, jv = tr.get("value"), jr.get("value")
         agree = True
         if tv is not None and jv is not None:
@@ -1010,16 +1031,54 @@ def main():
             "jittor_ms": j_ms,
             "jittor_first_ms": jr.get("first_ms"),
             "ratio": ratio,
+            "speedup": speedup,
             "torch_val": tv,
             "jittor_val": jv,
             "agree": agree,
         })
 
+    sha = os.environ.get("BENCHMARK_SOURCE_SHA")
+    dirty = os.environ.get("BENCHMARK_SOURCE_DIRTY") == "1"
+    if not sha:
+        try:
+            sha = subprocess.check_output(
+                ["git", "-C", str(Path(args.jittor_root).expanduser().resolve()), "rev-parse", "HEAD"],
+                text=True, stderr=subprocess.DEVNULL,
+            ).strip()
+            dirty = bool(subprocess.check_output(
+                ["git", "-C", str(Path(args.jittor_root).expanduser().resolve()), "status", "--porcelain"],
+                text=True, stderr=subprocess.DEVNULL,
+            ).strip())
+        except Exception:
+            sha = None
+            dirty = None
+    gpu_exclusivity = None
+    evidence_path = Path(args.gpu_evidence) if args.gpu_evidence else None
+    if evidence_path is None:
+        candidates = sorted(out_dir.glob("*gpu-evidence.json"))
+        if candidates:
+            evidence_path = candidates[-1]
+    if evidence_path and evidence_path.is_file():
+        try:
+            gpu_exclusivity = json.loads(evidence_path.read_text(encoding="utf-8"))
+        except Exception:
+            gpu_exclusivity = None
+
     meta = {
+        "run_id": args.run_id or f"opinfo-{args.device}-{args.dtype}-{args.scale}-{stamp}",
         "total": len(inventory),
         "device": args.device,
         "dtype": args.dtype,
         "scale": args.scale,
+        "execution_mode": args.execution_mode,
+        "finished_at": time.time(),
+        "sha": sha,
+        "dirty": dirty,
+        "gpu": worker_envs["torch"].get("gpu") or worker_envs["jittor"].get("gpu"),
+        "torch_version": worker_envs["torch"].get("torch_version"),
+        "jittor_version": worker_envs["jittor"].get("jittor_version"),
+        "jittor_cuda": worker_envs["jittor"].get("jittor_cuda"),
+        "gpu_exclusivity": gpu_exclusivity,
     }
     report_md = _render_report(compared, skipped, errors, meta)
     (out_dir / "opinfo_results.json").write_text(

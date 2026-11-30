@@ -1,5 +1,6 @@
-import { latestCaseRows, pairedModeSpeedups, resultState as stateOf, scalingEfficiency, summarize } from "./results.mjs";
+import { latestCaseRows, resultState as stateOf, scalingEfficiency, summarize } from "./results.mjs";
 import { initHistory } from "./history.mjs";
+import { initOperators } from "./operators.mjs";
 
 const byId = (id) => document.getElementById(id);
 const controls = {
@@ -11,7 +12,8 @@ const controls = {
 const groupNames = {
   cv: "计算机视觉", nlp: "NLP 与语言模型", multimodal: "多模态与生成",
   audio: "语音与音频", "graph-time": "图与时序",
-  wan: "Wan 视频", stock: "兼容层工作负载", graphics: "3DGS 与图形学", training: "训练矩阵",
+  wan: "Wan 视频", stock: "兼容层工作负载", graphics: "3DGS 与图形学",
+  ops: "算子微基准", runtime: "运行时开销", training: "训练矩阵",
 };
 const modeNames = { eager: "PyTorch eager", compiled: "PyTorch compiled", jittor: "Jittor" };
 const jittorModeNames = { jittor_compiled: "Jittor compiled", jittor_eager: "Jittor eager" };
@@ -32,8 +34,9 @@ let writes = Promise.resolve();
 let pendingWrites = 0;
 let weightVersion = 0;
 let weightMessage = "";
-const tabs = ["inference", "training", "queue", "history"];
+const tabs = ["inference", "training", "operators", "queue", "history"];
 const commitHistory = initHistory();
+const operatorsView = initOperators();
 let activeTab = tabFromHash();
 
 function tabFromHash() {
@@ -79,11 +82,12 @@ function resultRows() {
 }
 
 function rowTab(row) {
+  if (row.group === "ops" || row.group === "runtime") return "operators";
   return row.workload_mode === "train" ? "training" : "inference";
 }
 
 function fillGroupOptions() {
-  if (!["inference", "training"].includes(activeTab)) return;
+  if (!["inference", "training", "operators"].includes(activeTab)) return;
   const byGroup = Map.groupBy(resultRows().filter((row) => rowTab(row) === activeTab), (row) => row.group);
   fillOptions(controls.group, [...byGroup].map(([group, rows]) => [
     group, (groupNames[group] ?? group) + " · " + formatSpeedup(summarize(rows).geomean),
@@ -93,7 +97,7 @@ function fillGroupOptions() {
 function selectTab(tab) {
   activeTab = tab;
   if (tabFromHash() !== tab) history.pushState(null, "", `#${tab}`);
-  const showingResults = tab === "inference" || tab === "training";
+  const showingResults = tab === "inference" || tab === "training" || tab === "operators";
   for (const id of ["metrics", "result-filters", "result-toolbar"]) {
     byId(id).hidden = !showingResults;
   }
@@ -110,6 +114,7 @@ function selectTab(tab) {
   fillGroupOptions();
   render();
   if (tab === "history" && data.catalog.length) commitHistory.refresh();
+  if (tab === "operators") operatorsView.refresh();
 }
 
 function openHistory(key, kind) {
@@ -337,27 +342,21 @@ function renderInferenceRow(row) {
     const revision = `Jittor ${row.sha.slice(0, 9)}${row.dirty ? " · 含本地改动" : ""}`;
     model.append(textElement("span", revision, "sub revision"));
   }
-  const paired = pairedModeSpeedups(row);
-  const eagerRatio = document.createElement("td");
-  eagerRatio.append(speedupSpan(paired.eager));
-  const compiledRatio = document.createElement("td");
-  compiledRatio.append(speedupSpan(paired.compiled));
+  const eager = modeCell(row.modes.eager);
+  const compiled = modeCell(row.modes.compiled);
   const comparison = row.official;
+  if (comparison?.baseline === "eager") eager.append(textElement("span", "PyTorch 最快基准", "sub"));
+  if (comparison?.baseline === "compiled") compiled.append(textElement("span", "PyTorch 最快基准", "sub"));
   const ratio = document.createElement("td");
   ratio.append(speedupLabel(row));
-  if (comparison) ratio.append(textElement("span", `基准 ${comparison.baseline}`, "sub"));
+  if (comparison) ratio.append(textElement("span", `对比 PyTorch ${comparison.baseline}`, "sub"));
   const state = document.createElement("td");
   const detail = textElement("button", states[status], `pill ${status} training-detail`);
   detail.type = "button";
   detail.setAttribute("aria-label", `${states[status]} · 查看 ${row.case} 的测速详情`);
   detail.addEventListener("click", () => showDetail(row));
   state.append(detail);
-  line.append(
-    model,
-    modeCell(row.modes.eager), modeCell(paired.eagerMode), eagerRatio,
-    modeCell(row.modes.compiled), modeCell(paired.compiledMode), compiledRatio,
-    ratio, state,
-  );
+  line.append(model, eager, compiled, modeCell(row.modes.jittor), ratio, state);
   return line;
 }
 
@@ -390,13 +389,6 @@ function trainingCells(row, selectedRun, singleRow = null) {
   if (baseline === "compiled") compiled.append(textElement("span", "基准", "sub"));
   const summary = document.createElement("td");
   summary.append(speedupLabel(row));
-  const paired = pairedModeSpeedups(row);
-  const pairParts = [];
-  if (paired.compiled != null) pairParts.push(`Compile ${formatSpeedup(paired.compiled)}`);
-  if (paired.eager != null) pairParts.push(`Eager ${formatSpeedup(paired.eager)}`);
-  if (pairParts.length) {
-    summary.append(textElement("span", pairParts.join(" · "), "sub"));
-  }
   const metaParts = [];
   if (training.globalBatch) metaParts.push(`全局批量 ${training.globalBatch}`);
   if (row.strategy && row.ranks > 1) metaParts.push(row.strategy);
@@ -521,12 +513,17 @@ function render() {
     }, (pair) => pair.model);
     byId("training-rows").replaceChildren(...rows.map((pair) => renderTrainingRow(pair, selectedRun)));
     byId("visible-rows").textContent = `${rows.length} 个训练配置 · ms/步`;
+  } else if (activeTab === "operators") {
+    rows = sortRows(all.filter(matches), (row) => row.official?.speedup, (row) => row.case);
+    byId("operators-rows").replaceChildren(...rows.map(renderInferenceRow));
+    byId("operators-table-wrap").hidden = rows.length === 0;
+    byId("visible-rows").textContent = `${rows.length} 项核心算子 / 运行时微基准 · ms/次`;
   } else {
     rows = sortRows(all.filter(matches), (row) => row.official?.speedup, (row) => row.case);
     byId("inference-rows").replaceChildren(...rows.map(renderInferenceRow));
     byId("visible-rows").textContent = `${rows.length} 项推理 · ms/次`;
   }
-  byId("empty").hidden = rows.length > 0;
+  byId("empty").hidden = activeTab === "operators" || rows.length > 0;
   byId("empty").textContent = "当前筛选没有匹配的结果";
   const totals = summarize(all.filter((row) => !controls.group.value || row.group === controls.group.value));
   byId("count-models").textContent = totals.total;
@@ -591,6 +588,7 @@ async function refresh() {
     label.textContent = `更新于 ${dateFormat.format(new Date())}`;
     render();
     if (activeTab === "history" && timelineChanged) commitHistory.refresh();
+    if (activeTab === "operators") operatorsView.refresh();
   } catch (error) {
     connection.classList.add("disconnected");
     label.textContent = "暂时无法刷新";

@@ -6,33 +6,35 @@ This repository contains Jittor's benchmark suites, CUDA runner, and offline das
 
 | Directory | Responsibility |
 | --- | --- |
-| `benchmarks/` | ASV, Torch compatibility, Ascend ACL, graph diagnostics, and profiling |
-| `runners/` | CUDA preset planning, Slurm and local runs, GPU evidence, and ingestion |
-| `dashboard/` | SQLite import and rebuild, HTTP API, and static UI |
-| `data/` | 134 CUDA presets, reviewable JSON records, and the SQLite snapshot |
+| `benchmarks/` | ASV, Torch compatibility (`workload_defs/` modular workloads & `preset_registry.py`), OpInfo 230-op sweeper, distributed collectives, Ascend ACL, graph diagnostics, and profiling |
+| `runners/` | CUDA preset planning (models, operators, graphics, OpInfo), Slurm and local runs, GPU evidence, and ingestion |
+| `dashboard/` | SQLite import and rebuild (including OpInfo tables), HTTP API (`/api/results`, `/api/opinfo`, `/api/commits`), and static UI |
+| `data/` | 181 CUDA presets (including 29 operator/runtime micro-benchmarks), OpInfo sweep records, reviewable JSON records, and the SQLite snapshot |
 | `tests/` | Database, runner, dashboard, and benchmark catalog contracts |
 
 ## Run CUDA benchmarks and update the dashboard
 
-Configure the independent runtime interpreters, external state root, and model fixtures in the agent guide. `--suite all` covers all CUDA dashboard presets, including single- and dual-GPU training.
+Configure the independent runtime interpreters, external state root, and model fixtures in the agent guide. `--suite all` covers all CUDA dashboard presets (inference, single/dual-GPU training, 3DGS/graphics, and operator/runtime micro-benchmarks); `--suite ops` and `--suite opinfo` target operator micro-benchmarks and the 230-op OpInfo sweep. Official comparisons benchmark PyTorch's fastest validated mode (`min(eager, compiled)`) against Jittor.
 
 ```bash
 export JITTOR_ROOT=/path/to/jittor
 python3 runners/run_all_and_update.py --suite all --dry-run
-runners/run_all.sh --mode slurm --suite all --rounds 2
+runners/run_all.sh --mode slurm --suite ops
+runners/run_all.sh --mode slurm --suite opinfo --opinfo-scale medium
 runners/run_all.sh --mode local --suite custom --cases resnet50 bert --gpus 0
 ```
 
-The runner updates SQLite and JSON after each completed lane and reports latency and speedup changes at the end. `--git-commit` creates a local Git commit for that data update.
+The runner updates SQLite and JSON after each completed lane and reports latency and speedup changes at the end. After adding workloads, run `python3 -S benchmarks/torch_compat/preset_registry.py --sync-catalog` to keep `data/catalog.json` synchronized. `--git-commit` creates a local Git commit for that data update.
 
-## Explore commit history
+## Explore dashboard, operators, and commit history
 
 ```bash
 python3 dashboard/server.py --db data/benchmark.db --port 18769
 curl --noproxy '*' -fsS http://127.0.0.1:18769/api/commits
+curl --noproxy '*' -fsS http://127.0.0.1:18769/api/opinfo
 ```
 
-Open `http://127.0.0.1:18769` in a browser. Click an inference preset or a training model to open **Commit 历史趋势 (Commit History)**. The panel shows cumulative faster counts, geometric mean speedup, individual latency and speedup, and a sortable diff between any two SHAs. Charts use inline SVG.
+Open `http://127.0.0.1:18769` in a browser to browse **Inference**, **Training**, **Operators & Micro-benchmarks** (29 core operator/runtime presets + 230-op OpInfo domain leaderboard), **Pending Queue**, and **Commit History**. Charts use inline SVG.
 
 ## Data and Git
 

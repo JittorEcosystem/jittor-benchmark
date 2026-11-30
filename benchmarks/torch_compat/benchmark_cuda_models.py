@@ -91,72 +91,23 @@ from time import monotonic, perf_counter
 
 from run import list_workloads, state_root
 from model_cases import MODEL_CASES, Inputs, needs_processor, prepare_model, processor_batch
+from preset_registry import WAN_CASES, discover_presets
 from training_cases import EAGER_TRAINING, TRAINING_CASES
 from worker import import_torch
 
 
 REPO = Path(__file__).resolve().parents[2]
-WAN_CASES = {
-    "ti2v-480": ((5, 16, 24), 6, 12),
-    "ti2v-4400": ((5, 44, 80), 5, 8),
-    "ti2v-video": (None, 3, 2),
-    "t2v-a14b-block": ((5, 32, 56), 6, 12),
-    "i2v-a14b-block": ((5, 32, 56), 6, 12),
-}
 VIDEO = "ti2v-video"
 CUDA_DEVICE_ORDINAL = 9
 TRAINING_LOSS_ATOL = 0.02
 TRAINING_LOSS_RTOL = 0.03
 
 
-
-# The 14 stock real-model workloads tracked by the 134-preset CUDA dashboard.
-# Additional operator/runtime/MoE/LoRA workloads in workloads.py are run via run.py.
-DASHBOARD_STOCK_WORKLOADS = frozenset((
-    "qwen3_prefill", "qwen3_decode", "qwen3_decode_static", "qwen3_train",
-    "sd15_sample", "sd15_vae_decode", "sd15_unet_train", "ddpm_unet_train",
-    "resnet50_infer", "resnet50_infer_b1", "resnet50_train", "vit_b16_train",
-    "bert_base_train", "bert_base_infer",
-))
-
-# 14 3DGS, 3DGS-variant, and CV/CG neural graphics workloads tracked in group "graphics".
-DASHBOARD_GRAPHICS_WORKLOADS = frozenset((
-    "3dgs_infer", "3dgs_train",
-    "2dgs_infer", "2dgs_train",
-    "4dgs_infer", "4dgs_train",
-    "scaffold_gs_infer", "scaffold_gs_train",
-    "instant_ngp_infer", "instant_ngp_train",
-    "siren_sdf_train",
-    "pointnet2_infer", "point_transformer_infer", "triplane_lrm_infer",
-))
-
-
 def parse_args():
-    all_workloads = list_workloads()
-    stock_cases = {
-        case["name"]: case for case in all_workloads
-        if case["name"] in DASHBOARD_STOCK_WORKLOADS
-    }
-    graphics_cases = {
-        case["name"]: case for case in all_workloads
-        if case["name"] in DASHBOARD_GRAPHICS_WORKLOADS
-    }
-    stock_single = list(stock_cases)
-    stock_dual = {
-        f"{name}-r2": dict(case, workload=name, ranks=2)
-        for name, case in stock_cases.items() if case["mode"] == "train"
-    }
-    stock_cases.update(stock_dual)
-    stock_cases.update(graphics_cases)
-    groups = {"wan": list(WAN_CASES), "stock": stock_single, "stock-dual": list(stock_dual),
-              "graphics": list(graphics_cases), "training": list(TRAINING_CASES)}
-    groups["ecosystem"] = list(MODEL_CASES)
-    groups["all"] = list(itertools.chain.from_iterable(groups.values()))
-    for name, case in MODEL_CASES.items():
-        groups.setdefault(case.group, []).append(name)
+    stock_cases, groups = discover_presets()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--case", action="append", metavar="NAME",
-                        help="a preset or group, including wan, stock, stock-dual, graphics, training, ecosystem, all")
+                        help="a preset or group, including wan, stock, stock-dual, graphics, ops, runtime, operators, training, ecosystem, all")
     parser.add_argument("--list", action="store_true", help="list presets without loading model dependencies")
     parser.add_argument("--checkpoint", type=Path, help="local TI2V-5B Diffusers snapshot")
     for variant in ("t2v", "i2v"):
@@ -203,14 +154,14 @@ def parse_args():
     parser.add_argument("--cache-dir", type=Path, help="isolated Jittor benchmark cache")
     args = parser.parse_args()
     if args.list:
-        for group in ("wan", "stock", "stock-dual", "graphics", "training"):
+        for group in ("wan", "stock", "stock-dual", "graphics", "ops", "runtime", "training"):
             for name in groups[group]:
-                print(f"{group:<9} {name}")
+                print(f"{group:<10} {name}")
         for name, case in MODEL_CASES.items():
             scope = f"{case.scope}, {case.dtype}"
             if case.checkpoint:
                 scope += f", checkpoint {case.checkpoint}"
-            print(f"{case.group:<9} {name}  [{scope}]")
+            print(f"{case.group:<10} {name}  [{scope}]")
         parser.exit()
     if any(n is not None and n < 1 for n in (args.warmup, args.samples, args.rounds)):
         parser.error("warmup, samples and rounds must be positive")
@@ -813,7 +764,7 @@ def run_wan(job, directory, torch, jt, np):
 
 def run_stock(job, directory, torch, jt, np):
     from worker import Synchronizer, compile_report, configure, settled
-    from workloads import WORKLOADS
+    from workloads import WORKLOADS, Workload
 
     settings = configure(torch, "cuda", False, False, job["runtime"])
     if job["runtime"] == "torch":
@@ -839,8 +790,11 @@ def run_stock(job, directory, torch, jt, np):
         workload.model = torch.nn.parallel.DistributedDataParallel(
             workload.model, device_ids=[rank])
     jittor_compile = jt is not None and job["mode"] == "reduce-overhead"
-    compile_requested = (job.get("torch_mode") == "compiled"
-                         or (jittor_compile and task.compile_what is not None))
+    has_custom_compile = type(workload).compile is not Workload.compile
+    compilable = task.compile_what is not None or has_custom_compile
+    if not compilable:
+        job["uncompilable"] = True
+    compile_requested = compilable and (job.get("torch_mode") == "compiled" or jittor_compile)
     compile_inference = task.mode == "infer" and compile_requested
     compile_training = task.mode == "train" and compile_requested
     if compile_inference:
@@ -1203,9 +1157,9 @@ def run_worker(spec):
                   peak_vram_gb=round(peak_alloc / (1024 ** 3), 4))
     packages = versions(torch, job["runtime"])
     if job.get("torch_mode") == "compiled":
-        if not job.get("native_compile"):
+        if not job.get("native_compile") and not job.get("uncompilable"):
             raise RuntimeError("Torch compiled worker did not complete timing with a compiled graph")
-        result["execution"] = "compiled"
+        result["execution"] = "eager-uncompilable" if job.get("uncompilable") else "compiled"
     jittor_version = getattr(jt, "__version__", None) if jt is not None else None
     jittor_cuda_version = None
     if jt is not None:

@@ -21,6 +21,7 @@ PAGES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/history.mjs": ("history.mjs", "text/javascript; charset=utf-8"),
+    "/operators.mjs": ("operators.mjs", "text/javascript; charset=utf-8"),
     "/results.mjs": ("results.mjs", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
 }
@@ -63,6 +64,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if url.path in {"/api/results", "/api/priorities"}:
             data, _ = self.results()
             self.send_json(data if url.path == "/api/results" else data["priorities"])
+            return
+        if url.path == "/api/opinfo":
+            with db.connect(self.server.db_path) as conn:
+                runs = db.get_opinfo_runs(conn)
+            self.send_json({"runs": runs})
             return
         if url.path not in {"/api/commits", "/api/history", "/api/compare"}:
             self.send_error(404)

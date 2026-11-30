@@ -22,7 +22,8 @@ from benchmarks.torch_compat.training_cases import TRAINING_CASES
 from dashboard import db, history, live
 
 
-SUITES = ("all", "infer", "train", "slower", "failed", "custom")
+SUITES = ("all", "infer", "train", "ops", "graphics", "opinfo", "slower", "failed", "custom")
+OPERATOR_GROUPS = frozenset(("ops", "runtime"))
 FAILURES = {"assets", "failed", "mismatch", "torch-oom"}
 LIBRARY_LANES = {"dinov3": "deps457", "gemma4": "deps550", "sam2": "sam2", "sam2-large": "sam2"}
 
@@ -50,6 +51,10 @@ def select_presets(catalog, latest, suite, cases):
         case = preset["case"]
         if cases and case not in cases:
             continue
+        if suite == "ops" and preset.get("group") not in OPERATOR_GROUPS:
+            continue
+        if suite == "graphics" and preset.get("group") != "graphics":
+            continue
         if suite in ("infer", "train") and preset["workload_mode"] != suite:
             continue
         row = latest.get(case)
@@ -65,20 +70,25 @@ def plan_lanes(presets):
     groups = defaultdict(list)
     for preset in presets:
         case = preset["case"]
+        group = preset.get("group")
         mode = preset["workload_mode"]
         ranks = preset.get("ranks") or 1
-        if mode == "train":
+        if group in OPERATOR_GROUPS:
+            lane_key = (group, "default", ranks)
+        elif mode == "train":
             environment = f"train-{TRAINING_CASES[case][0]}" if case in TRAINING_CASES else "default"
+            lane_key = (mode, environment, ranks)
         else:
             environment = LIBRARY_LANES.get(case, "default")
-            if preset.get("group") == "wan":
+            if group == "wan":
                 environment = "wan" if case.startswith("ti2v-") else case
-        groups[(mode, environment, ranks)].append(case)
+            lane_key = (mode, environment, ranks)
+        groups[lane_key].append(case)
     return [
-        Lane("-".join(part for part in (mode, environment.removeprefix("train-") if environment != "default" else "",
+        Lane("-".join(part for part in (kind, environment.removeprefix("train-") if environment != "default" else "",
                                        f"r{ranks}") if part),
              environment, ranks, tuple(cases))
-        for (mode, environment, ranks), cases in groups.items()
+        for (kind, environment, ranks), cases in groups.items()
     ]
 
 
@@ -158,7 +168,7 @@ def speed_delta(presets, before, measured):
 
 def git_commit(path, data_dir, sha):
     with db.write_lock(data_dir):
-        candidates = [path, *(data_dir / name for name in db.DATA_FILES)]
+        candidates = [path, *(data_dir / name for name in (*db.DATA_FILES, *db.OPTIONAL_DATA_FILES))]
         names = [file.relative_to(REPO).as_posix() for file in candidates]
         tracked = set(git("ls-files", "--", *names).stdout.splitlines())
         paths = [name for name, file in zip(names, candidates) if name in tracked or file.is_file()]
@@ -187,6 +197,9 @@ def parse_args(argv):
     parser.add_argument("--mode", choices=("slurm", "local"), default="slurm")
     parser.add_argument("--gpus", help="local GPU indices or UUIDs (comma-separated)")
     parser.add_argument("--slurm-arg", action="append", default=[], help="additional sbatch option, e.g. --slurm-arg=--time=08:00:00")
+    parser.add_argument("--opinfo-scale", choices=("tiny", "medium", "large"), default="medium")
+    parser.add_argument("--opinfo-dtype", choices=("float32", "bfloat16", "float16"), default="float32")
+    parser.add_argument("--opinfo-domains", default=None)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--git-commit", action="store_true")
     args = parser.parse_args(argv)
@@ -207,7 +220,73 @@ def parse_args(argv):
     return parser, args
 
 
+def execute_opinfo(args):
+    from hashlib import sha256
+
+    sha = source_sha(args.jittor_root)
+    label = f"{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}-{sha[:9]}-{uuid4().hex[:8]}"
+    output = args.state_root / "bench-opinfo" / f"standalone-{label}"
+
+    def build_command(torch_py, jittor_py):
+        bench_cmd = [
+            sys.executable, "-u", str(REPO / "benchmarks/torch_compat/bench_opinfo.py"),
+            "--jittor-root", str(args.jittor_root),
+            "--torch-python", torch_py or "",
+            "--jittor-python", jittor_py,
+            "--device", "cuda", "--dtype", args.opinfo_dtype, "--scale", args.opinfo_scale,
+            "--out", str(output), "--state", str(output / "cache"),
+            "--run-id", f"opinfo-cuda-{args.opinfo_dtype}-{args.opinfo_scale}-{sha[:9]}-{label[:15]}",
+        ]
+        if args.opinfo_domains:
+            bench_cmd += ["--domains", args.opinfo_domains]
+        wrapped = [sys.executable, "-u", str(REPO / "runners/run_with_gpu_evidence.py"), str(output), *bench_cmd]
+        if args.mode == "slurm":
+            return [
+                "sbatch", "--parsable", "--wait", "--export=ALL", "--gres=gpu:1",
+                "--job-name=jittor-opinfo", f"--output={output / 'slurm.log'}",
+                f"--error={output / 'slurm.log'}", *args.slurm_arg,
+                "--wrap", shlex.join(wrapped),
+            ]
+        return wrapped
+
+    preview = build_command(args.torch_python, args.jittor_python)
+    print(f"Jittor {sha} · {args.mode} · opinfo ({args.opinfo_dtype}, {args.opinfo_scale})")
+    print(f"opinfo: {shlex.join(preview)}", flush=True)
+    if args.dry_run:
+        print(f"Dry run. Finished results would update {args.db} and {args.data_dir}.")
+        return 0
+    for key in ("torch_python", "jittor_python"):
+        interpreter = getattr(args, key)
+        if not interpreter or not shutil.which(interpreter):
+            raise ValueError(f"Set --{key.replace('_', '-')} to a runnable interpreter")
+        setattr(args, key, str(Path(shutil.which(interpreter)).absolute()))
+    if args.mode == "slurm" and not shutil.which("sbatch"):
+        raise ValueError("--mode slurm requires sbatch")
+    command = build_command(args.torch_python, args.jittor_python)
+    output.mkdir(parents=True, exist_ok=False)
+    patch = subprocess.check_output(["git", "-C", str(args.jittor_root), "diff", "--binary", "HEAD"])
+    env = job_environment(args, sha)
+    env["BENCHMARK_SOURCE_SHA"] = sha
+    env["BENCHMARK_DIFF_SHA256"] = sha256(patch).hexdigest()
+    env["BENCH_EXPECTED_GPUS"] = "1"
+    if args.mode == "local":
+        env["CUDA_VISIBLE_DEVICES"] = args.gpus or os.environ.get("CUDA_VISIBLE_DEVICES", "0")
+        env["ALLOW_LOGIN_NODE_EXCLUSIVE"] = "1"
+    completed = subprocess.run(command, env=env, cwd=REPO)
+    result_file = output / "opinfo_results.json"
+    if not result_file.is_file():
+        print(f"opinfo finished without results (exit {completed.returncode}).", file=sys.stderr)
+        return 1
+    db.ingest_opinfo_file(args.db, args.data_dir, result_file, jittor_root=args.jittor_root)
+    print(f"Ingested OpInfo results from {result_file} into {args.db}")
+    if args.git_commit:
+        git_commit(args.db, args.data_dir, sha)
+    return int(bool(completed.returncode))
+
+
 def execute(args):
+    if args.suite == "opinfo":
+        return execute_opinfo(args)
     catalog = db.load_catalog(args.db, args.data_dir)
     latest = {}
     if args.db.is_file():

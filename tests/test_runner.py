@@ -22,11 +22,13 @@ def test_full_plan_matches_cuda_harness_and_supports_rounds():
         assert lane.ranks in {1, 2}
         assert not planned.intersection(lane.cases)
         planned.update(lane.cases)
-    assert len(planned) == 148
+    assert len(planned) == 181
     entry = runner.REPO / "benchmarks/torch_compat/benchmark_cuda_models.py"
     inventory = subprocess.check_output([sys.executable, "-S", str(entry), "--list"], text=True)
     assert planned == {line.split()[1] for line in inventory.splitlines()}
-    assert {"train-cv-r2", "train-nlp-r1", "infer-wan-r1"} <= lane_names
+    assert {"train-cv-r2", "train-nlp-r1", "infer-wan-r1", "ops-r1", "runtime-r1"} <= lane_names
+    reg = runner.REPO / "benchmarks/torch_compat/preset_registry.py"
+    subprocess.run([sys.executable, "-S", str(reg), "--check-catalog"], check=True)
     lane = runner.Lane("test-r2", "train-cv", 2, ("model",))
     output = Path("/tmp/cuda test")
     slurm = runner.launcher("slurm", ["--partition=test"], runner.REPO, lane, output, 3)
@@ -45,6 +47,12 @@ def test_filtered_selection_uses_latest_dashboard_status():
     assert [p["case"] for p in runner.select_presets(catalog, older, "failed", set())] == ["gpt2-r1-b16"]
 
 
+    ops = runner.select_presets(catalog, {}, "ops", set())
+    assert len(ops) == 29 and {p["group"] for p in ops} == {"ops", "runtime"}
+    graphics = runner.select_presets(catalog, {}, "graphics", set())
+    assert len(graphics) == 14 and {p["group"] for p in graphics} == {"graphics"}
+
+
 def test_dry_run_has_no_state_or_database_writes(source_repo, tmp_path):
     repo, sha = source_repo
     state = tmp_path / "state"
@@ -56,6 +64,12 @@ def test_dry_run_has_no_state_or_database_writes(source_repo, tmp_path):
     ], capture_output=True, text=True, check=True)
     assert sha in result.stdout and "2 presets · 2 lanes · 2 round(s)" in result.stdout
     assert "infer-r1" in result.stdout and "train-nlp-r2" in result.stdout
+    opinfo_dry = subprocess.run([
+        sys.executable, str(runner.REPO / "runners/run_all_and_update.py"), "--dry-run",
+        "--jittor-root", str(repo), "--mode", "local", "--suite", "opinfo",
+        "--opinfo-scale", "tiny", "--state-root", str(state), "--data-dir", str(data),
+    ], capture_output=True, text=True, check=True)
+    assert "bench_opinfo.py" in opinfo_dry.stdout and "--scale tiny" in opinfo_dry.stdout
     assert not state.exists() and not data.exists()
 
 

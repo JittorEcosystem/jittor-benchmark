@@ -60,12 +60,20 @@ def list_workloads():
     import ast
 
     rows, classes = [], {}
-    sources = [HERE / "workloads.py"]
+    defs_dir = HERE / "workload_defs"
+    sources = []
+    if defs_dir.is_dir():
+        for name in ("base.py", "models.py", "operators.py", "runtime.py"):
+            candidate = defs_dir / name
+            if candidate.is_file():
+                sources.append(candidate)
+    else:
+        sources.append(HERE / "workloads.py")
     graphics = HERE / "graphics_workloads.py"
     if graphics.is_file():
         sources.append(graphics)
     for src in sources:
-        tree = ast.parse(src.read_text())
+        tree = ast.parse(src.read_text(encoding="utf-8"))
         for node in tree.body:
             if not isinstance(node, ast.ClassDef):
                 continue
