@@ -358,5 +358,14 @@
     "sha": "7c114b853665dd78c35e1a557203b6b678951bb8",
     "short_sha": "7c114b853",
     "subject": "Optimize FP32 FlashAttention shared-memory occupancy and float4 QKV loads"
+  },
+  {
+    "author_date": 1796042847.0,
+    "committed_at": 1796043402.0,
+    "first_seen": 1796046648.9518104,
+    "last_seen": 1796046648.9548101,
+    "sha": "f1c028d97875821963fdf4472614ca78b2988d4d",
+    "short_sha": "f1c028d97",
+    "subject": "perf(runtime): expand constant folding and add C++ fast CUDA-graph step replay"
   }
 ]
