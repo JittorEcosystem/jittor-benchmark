@@ -21,6 +21,31 @@ export function summarize(rows) {
   };
 }
 
+const EAGER_EXECUTIONS = new Set(["eager", "step-eager", "default"]);
+const COMPILED_EXECUTIONS = new Set(["cuda-graph", "compiled-step", "compiled"]);
+
+function modeMs(mode) {
+  return mode?.status === "ok" && mode.ms > 0 ? mode.ms : null;
+}
+
+export function pairedModeSpeedups(row) {
+  const modes = row?.modes ?? {};
+  const jtFallback = modes.jittor;
+  const jtExec = jtFallback?.execution;
+  const jeMode = modes.jittor_eager ?? (EAGER_EXECUTIONS.has(jtExec) ? jtFallback : null);
+  const jcMode = modes.jittor_compiled ?? (COMPILED_EXECUTIONS.has(jtExec) ? jtFallback : null);
+  const te = modeMs(modes.eager);
+  const tc = modeMs(modes.compiled);
+  const je = modeMs(jeMode);
+  const jc = modeMs(jcMode);
+  return {
+    eagerMode: jeMode,
+    compiledMode: jcMode,
+    eager: te != null && je != null ? te / je : null,
+    compiled: tc != null && jc != null ? tc / jc : null,
+  };
+}
+
 export function scalingEfficiency(singleRow, dualRow, mode = "jittor") {
   if (!singleRow || !dualRow) return null;
   const sMode = singleRow.modes?.[mode];

@@ -1,4 +1,4 @@
-import { latestCaseRows, resultState as stateOf, scalingEfficiency, summarize } from "./results.mjs";
+import { latestCaseRows, pairedModeSpeedups, resultState as stateOf, scalingEfficiency, summarize } from "./results.mjs";
 import { initHistory } from "./history.mjs";
 
 const byId = (id) => document.getElementById(id);
@@ -306,10 +306,13 @@ function formatSpeedup(speedup) {
   return speedup == null ? "—" : speedup.toFixed(2) + "×";
 }
 
-function speedupLabel(row) {
-  const speedup = row.official?.speedup;
+function speedupSpan(speedup) {
   return textElement("span", formatSpeedup(speedup),
     speedup == null ? "muted" : speedup > 1 ? "faster" : "slower");
+}
+
+function speedupLabel(row) {
+  return speedupSpan(row.official?.speedup);
 }
 
 function renderInferenceRow(row) {
@@ -334,19 +337,27 @@ function renderInferenceRow(row) {
     const revision = `Jittor ${row.sha.slice(0, 9)}${row.dirty ? " · 含本地改动" : ""}`;
     model.append(textElement("span", revision, "sub revision"));
   }
+  const paired = pairedModeSpeedups(row);
+  const eagerRatio = document.createElement("td");
+  eagerRatio.append(speedupSpan(paired.eager));
+  const compiledRatio = document.createElement("td");
+  compiledRatio.append(speedupSpan(paired.compiled));
   const comparison = row.official;
-  const baseline = textElement("td", comparison?.baseline_ms.toFixed(3) ?? "—");
-  if (comparison) baseline.append(textElement("span", comparison.baseline, "sub"));
   const ratio = document.createElement("td");
   ratio.append(speedupLabel(row));
+  if (comparison) ratio.append(textElement("span", `基准 ${comparison.baseline}`, "sub"));
   const state = document.createElement("td");
   const detail = textElement("button", states[status], `pill ${status} training-detail`);
   detail.type = "button";
   detail.setAttribute("aria-label", `${states[status]} · 查看 ${row.case} 的测速详情`);
   detail.addEventListener("click", () => showDetail(row));
   state.append(detail);
-  line.append(model, modeCell(row.modes.eager), modeCell(row.modes.compiled), baseline,
-    modeCell(row.modes.jittor), ratio, state);
+  line.append(
+    model,
+    modeCell(row.modes.eager), modeCell(paired.eagerMode), eagerRatio,
+    modeCell(row.modes.compiled), modeCell(paired.compiledMode), compiledRatio,
+    ratio, state,
+  );
   return line;
 }
 
@@ -379,6 +390,13 @@ function trainingCells(row, selectedRun, singleRow = null) {
   if (baseline === "compiled") compiled.append(textElement("span", "基准", "sub"));
   const summary = document.createElement("td");
   summary.append(speedupLabel(row));
+  const paired = pairedModeSpeedups(row);
+  const pairParts = [];
+  if (paired.compiled != null) pairParts.push(`Compile ${formatSpeedup(paired.compiled)}`);
+  if (paired.eager != null) pairParts.push(`Eager ${formatSpeedup(paired.eager)}`);
+  if (pairParts.length) {
+    summary.append(textElement("span", pairParts.join(" · "), "sub"));
+  }
   const metaParts = [];
   if (training.globalBatch) metaParts.push(`全局批量 ${training.globalBatch}`);
   if (row.strategy && row.ranks > 1) metaParts.push(row.strategy);

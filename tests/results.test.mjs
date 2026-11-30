@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isTorchOomJittorOk, latestCaseRows, resultState, scalingEfficiency, summarize } from '../dashboard/static/results.mjs';
+import { isTorchOomJittorOk, latestCaseRows, pairedModeSpeedups, resultState, scalingEfficiency, summarize } from '../dashboard/static/results.mjs';
 
 function result(name, speedup, round = 1) {
   return { case: name, round, official: speedup == null ? null : { speedup } };
@@ -54,4 +54,30 @@ test('sorts attempts by the preset completion time within each batch', () => {
   const older = { id: 'batch', updated: 40, cases: [{ ...result('qwen', null), finished_at: 10 }] };
   const newer = { id: 'recheck', updated: 20, cases: [{ ...result('qwen', 1.03), finished_at: 20 }] };
   assert.equal(latestCaseRows([older, newer]).get('qwen').run.id, 'recheck');
+});
+
+test('computes same-mode eager and compiled speedups separately', () => {
+  const row = {
+    modes: {
+      eager: { status: 'ok', ms: 10 },
+      compiled: { status: 'ok', ms: 5 },
+      jittor_eager: { status: 'ok', ms: 12.5 },
+      jittor_compiled: { status: 'ok', ms: 4 },
+      jittor: { status: 'ok', ms: 4, execution: 'cuda-graph' },
+    },
+  };
+  const paired = pairedModeSpeedups(row);
+  assert.ok(Math.abs(paired.eager - 0.8) < 1e-9);
+  assert.ok(Math.abs(paired.compiled - 1.25) < 1e-9);
+
+  const trainRow = {
+    modes: {
+      eager: { status: 'ok', ms: 40 },
+      compiled: { status: 'ok', ms: 22 },
+      jittor: { status: 'ok', ms: 20, execution: 'compiled-step' },
+    },
+  };
+  const trainPaired = pairedModeSpeedups(trainRow);
+  assert.equal(trainPaired.eager, null);
+  assert.ok(Math.abs(trainPaired.compiled - 1.1) < 1e-9);
 });
