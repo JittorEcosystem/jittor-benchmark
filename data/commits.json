@@ -331,5 +331,14 @@
     "sha": "854c204af19070052081214d24963e4d2e1020b5",
     "short_sha": "854c204af",
     "subject": "Add eager and precompiled BF16/FP16 GEMV dispatch and parallel single-segment arg_reduce"
+  },
+  {
+    "author_date": 1796021394.0,
+    "committed_at": 1796025489.0,
+    "first_seen": 1796026748.045019,
+    "last_seen": 1796027285.325662,
+    "sha": "4d6c6225492b1f3296de8819ccb45dfa2c994386",
+    "short_sha": "4d6c62254",
+    "subject": "Optimize CUDA non-last-dim reduce, smem grid_sample bwd, const cat/setitem, warp scatter-add, and argsort"
   }
 ]
