@@ -322,5 +322,14 @@
     "sha": "5fb66d24be52fff84bd333effbb9db9bf06cc082",
     "short_sha": "5fb66d24b",
     "subject": "Add FP32 dx TN tuning, 8MB cuBLASLt tier, vec16 GELU bias bwd, and scalar clamp LN bounds"
+  },
+  {
+    "author_date": 1796019164.0,
+    "committed_at": 1796019164.0,
+    "first_seen": 1796020281.5989265,
+    "last_seen": 1796020366.4642897,
+    "sha": "854c204af19070052081214d24963e4d2e1020b5",
+    "short_sha": "854c204af",
+    "subject": "Add eager and precompiled BF16/FP16 GEMV dispatch and parallel single-segment arg_reduce"
   }
 ]
