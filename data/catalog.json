@@ -1319,9 +1319,9 @@
     "workload_mode": "infer"
   },
   {
-    "case": "deeplabv3-resnet50",
+    "case": "upernet-convnext",
     "group": "cv",
-    "scope": "semantic segmentation, float16",
+    "scope": "semantic mask prediction, float16",
     "workload_mode": "infer"
   },
   {
@@ -1393,7 +1393,7 @@
   {
     "case": "t5-base",
     "group": "nlp",
-    "scope": "seq2seq encoder-decoder, float32",
+    "scope": "seq2seq encoder-decoder, bfloat16",
     "workload_mode": "infer"
   },
   {
@@ -1423,7 +1423,7 @@
   {
     "case": "mixtral",
     "group": "nlp",
-    "scope": "sparse MoE prefill, bfloat16",
+    "scope": "sparse MoE prefill, float32",
     "workload_mode": "infer"
   },
   {
