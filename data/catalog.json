@@ -1393,7 +1393,7 @@
   {
     "case": "t5-base",
     "group": "nlp",
-    "scope": "seq2seq encoder-decoder, bfloat16",
+    "scope": "seq2seq encoder-decoder, float16",
     "workload_mode": "infer"
   },
   {

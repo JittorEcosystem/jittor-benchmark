@@ -127,7 +127,7 @@ MODEL_CASES.update({
                           hidden_size=384, intermediate_size=1536, num_hidden_layers=6, num_attention_heads=12),
     "gpt2": hf("nlp", "GPT2LMHeadModel", "gpt2", "prefill", (1, 512), n_embd=768, n_layer=12, n_head=12),
     "t5-base": hf("nlp", "T5ForConditionalGeneration", "t5", "seq2seq encoder-decoder", (1, 256),
-                  dtype="bfloat16", d_model=768, d_kv=64, d_ff=3072, num_layers=12, num_heads=12),
+                  dtype="float16", d_model=768, d_kv=64, d_ff=3072, num_layers=12, num_heads=12),
     "llama3-1b": hf("nlp", "LlamaForCausalLM", "llama", "prefill", (1, 512), dtype="bfloat16",
                     vocab_size=128256, hidden_size=2048, intermediate_size=8192, num_hidden_layers=16,
                     num_attention_heads=32, num_key_value_heads=8, head_dim=64),
