@@ -38,7 +38,11 @@ MODEL_CASES = {
         ("efficientnet-b0", "efficientnet_b0"),
         ("efficientnetv2-s", "tf_efficientnetv2_s"),
         ("convnext-tiny", "convnext_tiny"),
+        ("convnextv2-tiny", "convnextv2_tiny"),
+        ("densenet121", "densenet121"),
+        ("regnety-008", "regnety_008"),
         ("vit-b16", "vit_base_patch16_224"),
+        ("eva02-tiny", "eva02_tiny_patch14_224"),
         ("swin-tiny", "swin_tiny_patch4_window7_224"),
     )
 }
@@ -85,8 +89,30 @@ MODEL_CASES.update({
                      checkpoint="facebook/sam2.1-hiera-large"),
     "sam3": hf("cv", "Sam3Model", "", "text-guided segmentation", (512, 640),
                checkpoint="facebook/sam3"),
+    "deeplabv3-resnet50": ModelCase("cv", "torchvision", "deeplabv3_resnet50", "semantic segmentation",
+                                    (1, 3, 512, 512), "float16", options={"task": "segmentation"}),
+    "segformer": hf("cv", "SegformerForSemanticSegmentation", "segformer", "semantic mask prediction",
+                    (1, 3, 512, 512), dtype="float16", num_labels=150, hidden_sizes=[32, 64, 160, 256],
+                    depths=[2, 2, 2, 2], sr_ratios=[8, 4, 2, 1], decoder_hidden_size=256),
+    "depth-anything-v2": hf("cv", "DepthAnythingForDepthEstimation", "depth_anything", "monocular depth estimation",
+                            (1, 3, 518, 518), dtype="float16",
+                            backbone_config={"model_type": "dinov2", "image_size": 518, "patch_size": 14,
+                                             "hidden_size": 384, "num_hidden_layers": 12, "num_attention_heads": 6,
+                                             "out_features": ["stage3", "stage6", "stage9", "stage12"],
+                                             "reshape_hidden_states": False},
+                            neck_hidden_sizes=[48, 96, 192, 384], fusion_hidden_size=64),
+    "detr": hf("cv", "DetrForObjectDetection", "detr", "object detection", (1, 3, 480, 640),
+               use_timm_backbone=False, use_pretrained_backbone=False,
+               backbone_config={"model_type": "resnet", "num_channels": 3, "embedding_size": 64,
+                                "hidden_sizes": [256, 512, 1024, 2048], "depths": [3, 4, 6, 3],
+                                "layer_type": "bottleneck", "out_features": ["stage4"]},
+               d_model=256, encoder_layers=6, decoder_layers=6, encoder_attention_heads=8,
+               decoder_attention_heads=8, num_queries=100),
     "bert": hf("nlp", "BertModel", "bert", "text encoder", (1, 512)),
     "roberta": hf("nlp", "RobertaModel", "roberta", "text encoder", (1, 512), max_position_embeddings=514),
+    "deberta-v3": hf("nlp", "DebertaV2Model", "deberta-v2", "text encoder", (1, 512),
+                     hidden_size=768, num_hidden_layers=12, num_attention_heads=12, intermediate_size=3072,
+                     relative_attention=True, pos_att_type=["p2c", "c2p"], position_biased_input=False),
     "modernbert": hf("nlp", "ModernBertModel", "modernbert", "long text encoder", (1, 2048),
                      attn_implementation="sdpa"),
     "bge-m3": hf("nlp", "XLMRobertaModel", "", "dense CLS embedding", (1, 512),
@@ -95,9 +121,31 @@ MODEL_CASES.update({
                           dtype="bfloat16", checkpoint="Qwen/Qwen3-Embedding-0.6B"),
     "all-minilm-l6-v2": hf("nlp", "BertModel", "bert", "dense mean-pool embedding", (1, 128),
                           hidden_size=384, intermediate_size=1536, num_hidden_layers=6, num_attention_heads=12),
+    "gpt2": hf("nlp", "GPT2LMHeadModel", "gpt2", "prefill", (1, 512), n_embd=768, n_layer=12, n_head=12),
+    "t5-base": hf("nlp", "T5ForConditionalGeneration", "t5", "seq2seq encoder-decoder", (1, 256),
+                  d_model=768, d_kv=64, d_ff=3072, num_layers=12, num_heads=12),
+    "llama3-1b": hf("nlp", "LlamaForCausalLM", "llama", "prefill", (1, 512), dtype="bfloat16",
+                    vocab_size=128256, hidden_size=2048, intermediate_size=8192, num_hidden_layers=16,
+                    num_attention_heads=32, num_key_value_heads=8, head_dim=64),
+    "qwen2.5-0.5b": hf("nlp", "Qwen2ForCausalLM", "qwen2", "prefill", (1, 512), dtype="bfloat16",
+                       vocab_size=151936, hidden_size=896, intermediate_size=4864, num_hidden_layers=24,
+                       num_attention_heads=14, num_key_value_heads=2),
     "qwen3-0.6b": hf("nlp", "Qwen3ForCausalLM", "qwen3", "prefill", (1, 512), dtype="bfloat16",
                     vocab_size=151936, hidden_size=1024, intermediate_size=3072, num_hidden_layers=28,
                     num_attention_heads=16, num_key_value_heads=8, head_dim=128),
+    "mistral": hf("nlp", "MistralForCausalLM", "mistral", "prefill", (1, 512), dtype="bfloat16",
+                  vocab_size=32768, hidden_size=1024, intermediate_size=4096, num_hidden_layers=12,
+                  num_attention_heads=16, num_key_value_heads=4, sliding_window=256),
+    "mixtral": hf("nlp", "MixtralForCausalLM", "mixtral", "sparse MoE prefill", (1, 256), dtype="bfloat16",
+                  vocab_size=32000, hidden_size=1024, intermediate_size=2816, num_hidden_layers=6,
+                  num_attention_heads=16, num_key_value_heads=4, num_local_experts=8, num_experts_per_tok=2),
+    "deepseek-v3": hf("nlp", "DeepseekV3ForCausalLM", "deepseek_v3", "MLA MoE prefill", (1, 256), dtype="bfloat16",
+                      vocab_size=32000, hidden_size=512, intermediate_size=1536, moe_intermediate_size=512,
+                      num_hidden_layers=4, first_k_dense_replace=1, num_attention_heads=8, num_key_value_heads=8,
+                      n_routed_experts=8, n_shared_experts=1, num_experts_per_tok=2, n_group=2, topk_group=1,
+                      q_lora_rank=128, kv_lora_rank=64, qk_nope_head_dim=32, qk_rope_head_dim=32, v_head_dim=64),
+    "mamba": hf("nlp", "MambaForCausalLM", "mamba", "SSM prefill", (1, 512),
+                vocab_size=50280, hidden_size=768, state_size=16, num_hidden_layers=12, expand=2),
     "gemma4": hf("nlp", "Gemma4ForConditionalGeneration", "", "prefill", (1, 512), dtype="bfloat16",
                  checkpoint="google/gemma-4-E2B-it"),
     "clip": hf("multimodal", "CLIPModel", "clip", "image-text similarity", (1, 3, 224, 224),
@@ -119,6 +167,12 @@ MODEL_CASES.update({
                       (1, 4, 96, 96), "float16", "stabilityai/stable-diffusion-xl-base-1.0 (unet)"),
     "sd3.5": ModelCase("multimodal", "diffusers", "SD3Transformer2DModel", "denoising step",
                        (1, 16, 64, 64), "bfloat16", "stabilityai/stable-diffusion-3.5-medium (transformer)"),
+    "dit-xl": ModelCase("multimodal", "diffusers", "DiTTransformer2DModel", "denoising step",
+                        (1, 4, 32, 32), "bfloat16"),
+    "pixart-sigma": ModelCase("multimodal", "diffusers", "PixArtTransformer2DModel", "denoising step",
+                              (1, 4, 64, 64), "bfloat16"),
+    "cogvideox": ModelCase("multimodal", "diffusers", "CogVideoXTransformer3DModel", "video denoising step",
+                           (1, 4, 16, 32, 32), "bfloat16"),
     "whisper": hf("audio", "WhisperForConditionalGeneration", "whisper", "speech encoder and decoder", (1, 80, 3000),
                    d_model=384, encoder_layers=4, decoder_layers=4, encoder_attention_heads=6,
                    decoder_attention_heads=6, encoder_ffn_dim=1536, decoder_ffn_dim=1536),
@@ -127,6 +181,11 @@ MODEL_CASES.update({
     "wav2vec2": hf("audio", "Wav2Vec2Model", "wav2vec2", "speech features", (1, 16000),
                    num_conv_pos_embedding_groups=16),
     "hubert": hf("audio", "HubertModel", "hubert", "speech features", (1, 16000)),
+    "wavlm": hf("audio", "WavLMModel", "wavlm", "speech features", (1, 16000),
+                hidden_size=768, num_hidden_layers=12, num_attention_heads=12),
+    "ast": hf("audio", "ASTModel", "audio-spectrogram-transformer", "audio spectrogram classification",
+              (1, 1024, 128), hidden_size=768, num_hidden_layers=12, num_attention_heads=12,
+              max_length=1024, num_mel_bins=128),
     "encodec": hf("audio", "EncodecModel", "encodec", "audio encode and decode", (1, 1, 24000)),
     "bark": hf("audio", "BarkModel", "", "greedy speech synthesis", (1, 16),
                checkpoint="suno/bark-small"),
@@ -134,7 +193,7 @@ MODEL_CASES.update({
                            checkpoint="FunAudioLLM/CosyVoice2-0.5B"),
     **{
         name: ModelCase("graph-time", "pyg", model, "three-layer graph forward", (8192, 65536, 128))
-        for name, model in (("gcn", "GCN"), ("gat", "GAT"), ("graphsage", "GraphSAGE"))
+        for name, model in (("gcn", "GCN"), ("gat", "GAT"), ("graphsage", "GraphSAGE"), ("gin", "GIN"))
     },
     "lstm": ModelCase("graph-time", "recurrent", "LSTM", "two-layer sequence forward", (8, 128, 256)),
     "gru": ModelCase("graph-time", "recurrent", "GRU", "two-layer sequence forward", (8, 128, 256)),
@@ -189,6 +248,14 @@ def timm_model(torch, case, assets, inputs):
 
 
 def torchvision_model(torch, case, assets, inputs):
+    if case.options.get("task") == "segmentation":
+        from torchvision.models import segmentation
+
+        model = getattr(segmentation, case.model)(weights=None, weights_backbone=None)
+        if assets:
+            model.load_state_dict(torch.load(assets, map_location="cpu", weights_only=True))
+        return PreparedModel(model, (inputs.real(case.shape),))
+
     from torchvision.models import detection
 
     model = getattr(detection, case.model)(
@@ -262,7 +329,7 @@ def transformer_model(torch, case, assets, inputs):
     forward = None
     if needs_processor(case):
         kwargs = processor_inputs(torch, case, model, assets, inputs)
-    elif case.scope in ("image features", "semantic mask prediction"):
+    elif case.scope in ("image features", "semantic mask prediction", "monocular depth estimation", "object detection"):
         kwargs["pixel_values"] = inputs.real(case.shape)
     elif case.model == "CLIPModel":
         kwargs["pixel_values"] = inputs.real(case.shape)
@@ -270,8 +337,11 @@ def transformer_model(torch, case, assets, inputs):
     elif case.scope == "speech encoder and decoder":
         kwargs["input_features"] = inputs.real(case.shape)
         kwargs["decoder_input_ids"] = inputs.ids((case.shape[0], 16), text_config.vocab_size)
-    elif case.scope in ("speech features", "audio encode and decode"):
+    elif case.scope in ("speech features", "audio encode and decode", "audio spectrogram classification"):
         kwargs["input_values"] = inputs.real(case.shape)
+    elif case.scope == "seq2seq encoder-decoder":
+        kwargs["input_ids"] = inputs.ids(case.shape, text_config.vocab_size, low=3)
+        kwargs["decoder_input_ids"] = inputs.ids((case.shape[0], 32), text_config.vocab_size, low=3)
     elif case.scope == "forecast":
         kwargs["past_values"] = inputs.real(case.shape)
     elif case.scope == "greedy speech synthesis":
@@ -320,6 +390,22 @@ def diffusers_model(torch, case, assets, inputs):
             down_block_types=("DownBlock2D", "DownBlock2D", "DownBlock2D"),
             up_block_types=("UpBlock2D", "UpBlock2D", "UpBlock2D"),
         )
+    elif case.model == "DiTTransformer2DModel":
+        model = factory(
+            num_attention_heads=16, attention_head_dim=72, in_channels=4, out_channels=8,
+            num_layers=12, patch_size=2, sample_size=32, num_embeds_ada_norm=1000,
+        )
+    elif case.model == "PixArtTransformer2DModel":
+        model = factory(
+            num_attention_heads=16, attention_head_dim=72, in_channels=4, out_channels=8,
+            num_layers=12, patch_size=2, sample_size=64, cross_attention_dim=1152, caption_channels=4096,
+        )
+    elif case.model == "CogVideoXTransformer3DModel":
+        model = factory(
+            num_attention_heads=16, attention_head_dim=64, in_channels=16, out_channels=16,
+            num_layers=6, patch_size=2, sample_width=32, sample_height=32, sample_frames=16,
+            temporal_compression_ratio=4, text_embed_dim=1024, time_embed_dim=256, max_text_seq_length=64,
+        )
     else:
         options = dict(num_layers=2, num_single_layers=4, attention_head_dim=64, num_attention_heads=8,
                        in_channels=case.shape[-1], joint_attention_dim=768)
@@ -333,6 +419,22 @@ def diffusers_model(torch, case, assets, inputs):
     timestep = inputs.tensor(np.full((case.shape[0],), 0.5, dtype="float32"), inputs.dtype)
     if case.model == "UNet2DModel":
         return PreparedModel(model, (values, timestep))
+    if case.model == "DiTTransformer2DModel":
+        return PreparedModel(model, (values,), {
+            "timestep": inputs.tensor(np.full((case.shape[0],), 500, dtype="int64"), torch.int64),
+            "class_labels": inputs.ids((case.shape[0],), 1000),
+        })
+    if case.model == "PixArtTransformer2DModel":
+        return PreparedModel(model, (values,), {
+            "encoder_hidden_states": inputs.real((case.shape[0], 120, config.caption_channels)),
+            "timestep": timestep,
+            "added_cond_kwargs": {"resolution": None, "aspect_ratio": None},
+        })
+    if case.model == "CogVideoXTransformer3DModel":
+        return PreparedModel(model, (values,), {
+            "encoder_hidden_states": inputs.real((case.shape[0], 64, config.text_embed_dim)),
+            "timestep": inputs.tensor(np.full((case.shape[0],), 500, dtype="int64"), torch.int64),
+        })
     text_size = config.cross_attention_dim if case.model == "UNet2DConditionModel" else config.joint_attention_dim
     kwargs = {"encoder_hidden_states": inputs.real((case.shape[0], 77, text_size))}
     if case.model == "UNet2DConditionModel":

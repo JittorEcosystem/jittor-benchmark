@@ -22,7 +22,7 @@ def test_full_plan_matches_cuda_harness_and_supports_rounds():
         assert lane.ranks in {1, 2}
         assert not planned.intersection(lane.cases)
         planned.update(lane.cases)
-    assert len(planned) == 181
+    assert len(planned) == 204
     entry = runner.REPO / "benchmarks/torch_compat/benchmark_cuda_models.py"
     inventory = subprocess.check_output([sys.executable, "-S", str(entry), "--list"], text=True)
     assert planned == {line.split()[1] for line in inventory.splitlines()}

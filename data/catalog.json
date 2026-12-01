@@ -1193,7 +1193,31 @@
     "workload_mode": "infer"
   },
   {
+    "case": "convnextv2-tiny",
+    "group": "cv",
+    "scope": "classification, float16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "densenet121",
+    "group": "cv",
+    "scope": "classification, float16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "regnety-008",
+    "group": "cv",
+    "scope": "classification, float16",
+    "workload_mode": "infer"
+  },
+  {
     "case": "vit-b16",
+    "group": "cv",
+    "scope": "classification, float16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "eva02-tiny",
     "group": "cv",
     "scope": "classification, float16",
     "workload_mode": "infer"
@@ -1295,6 +1319,30 @@
     "workload_mode": "infer"
   },
   {
+    "case": "deeplabv3-resnet50",
+    "group": "cv",
+    "scope": "semantic segmentation, float16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "segformer",
+    "group": "cv",
+    "scope": "semantic mask prediction, float16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "depth-anything-v2",
+    "group": "cv",
+    "scope": "monocular depth estimation, float16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "detr",
+    "group": "cv",
+    "scope": "object detection, float32",
+    "workload_mode": "infer"
+  },
+  {
     "case": "bert",
     "group": "nlp",
     "scope": "text encoder, float32",
@@ -1302,6 +1350,12 @@
   },
   {
     "case": "roberta",
+    "group": "nlp",
+    "scope": "text encoder, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "deberta-v3",
     "group": "nlp",
     "scope": "text encoder, float32",
     "workload_mode": "infer"
@@ -1331,9 +1385,57 @@
     "workload_mode": "infer"
   },
   {
+    "case": "gpt2",
+    "group": "nlp",
+    "scope": "prefill, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "t5-base",
+    "group": "nlp",
+    "scope": "seq2seq encoder-decoder, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "llama3-1b",
+    "group": "nlp",
+    "scope": "prefill, bfloat16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "qwen2.5-0.5b",
+    "group": "nlp",
+    "scope": "prefill, bfloat16",
+    "workload_mode": "infer"
+  },
+  {
     "case": "qwen3-0.6b",
     "group": "nlp",
     "scope": "prefill, bfloat16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "mistral",
+    "group": "nlp",
+    "scope": "prefill, bfloat16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "mixtral",
+    "group": "nlp",
+    "scope": "sparse MoE prefill, bfloat16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "deepseek-v3",
+    "group": "nlp",
+    "scope": "MLA MoE prefill, bfloat16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "mamba",
+    "group": "nlp",
+    "scope": "SSM prefill, float32",
     "workload_mode": "infer"
   },
   {
@@ -1391,6 +1493,24 @@
     "workload_mode": "infer"
   },
   {
+    "case": "dit-xl",
+    "group": "multimodal",
+    "scope": "denoising step, bfloat16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "pixart-sigma",
+    "group": "multimodal",
+    "scope": "denoising step, bfloat16",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "cogvideox",
+    "group": "multimodal",
+    "scope": "video denoising step, bfloat16",
+    "workload_mode": "infer"
+  },
+  {
     "case": "whisper",
     "group": "audio",
     "scope": "speech encoder and decoder, float32",
@@ -1412,6 +1532,18 @@
     "case": "hubert",
     "group": "audio",
     "scope": "speech features, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "wavlm",
+    "group": "audio",
+    "scope": "speech features, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "ast",
+    "group": "audio",
+    "scope": "audio spectrogram classification, float32",
     "workload_mode": "infer"
   },
   {
@@ -1446,6 +1578,12 @@
   },
   {
     "case": "graphsage",
+    "group": "graph-time",
+    "scope": "three-layer graph forward, float32",
+    "workload_mode": "infer"
+  },
+  {
+    "case": "gin",
     "group": "graph-time",
     "scope": "three-layer graph forward, float32",
     "workload_mode": "infer"
