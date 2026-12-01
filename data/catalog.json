@@ -1427,9 +1427,9 @@
     "workload_mode": "infer"
   },
   {
-    "case": "deepseek-v3",
+    "case": "deepseek-v2-lite",
     "group": "nlp",
-    "scope": "MLA MoE prefill, bfloat16",
+    "scope": "compact MLA MoE prefill, bfloat16",
     "workload_mode": "infer"
   },
   {
