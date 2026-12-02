@@ -13,6 +13,11 @@
     <header class="top">
       <div class="brand"><span class="mark" aria-hidden="true">J</span> Jittor Benchmarks</div>
       <div class="top-actions">
+        <label class="weight-toggle" title="开启后显示模型优先级权重设置并按权重排序">
+          <input id="toggle-weights" type="checkbox">
+          <span class="toggle-track" aria-hidden="true"></span>
+          <span>权重设置</span>
+        </label>
         <span class="connection" id="connection" role="status"><i></i><span>正在连接</span></span>
         <button id="refresh" type="button">刷新</button>
       </div>
@@ -54,7 +59,7 @@
           </select></label>
           <label class="search">搜索<input id="search" type="search" placeholder="模型名或预设规格" autocomplete="off"></label>
         </div>
-        <div class="priority-bar" id="priority" aria-live="polite"></div>
+        <div class="priority-bar" id="priority" aria-live="polite" hidden></div>
         <div class="current" id="current" hidden></div>
         <div class="results-toolbar" id="result-toolbar">
           <span id="visible-rows"></span>

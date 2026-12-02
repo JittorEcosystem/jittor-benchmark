@@ -99,6 +99,54 @@ dialog h2 { font-size: 21px; overflow-wrap: anywhere; }
   font-size: 12px;
 }
 .priority-bar:empty { display: none; }
+.weight-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border: 1px solid #324156;
+  border-radius: 999px;
+  background: #0f1826;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+.weight-toggle:hover { border-color: #6986a9; color: inherit; }
+.weight-toggle input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  margin: 0;
+  pointer-events: none;
+}
+.weight-toggle:has(input:focus-visible) { outline: 2px solid #79bbf3; outline-offset: 2px; }
+.toggle-track {
+  position: relative;
+  width: 30px;
+  height: 17px;
+  border-radius: 999px;
+  background: #283547;
+  transition: background .16s ease;
+  flex-shrink: 0;
+}
+.toggle-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #9aabc1;
+  transition: transform .16s ease, background .16s ease;
+}
+.weight-toggle input:checked + .toggle-track { background: #184b40; }
+.weight-toggle input:checked + .toggle-track::after { transform: translateX(13px); background: var(--teal); }
+.weight-toggle:has(input:checked) { border-color: #2b675b; color: var(--teal); }
 .model-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 9px; }
 .model-weight { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; white-space: nowrap; }
 .model-weight input { width: 4.5em; min-width: 0; padding: 2px 4px; font-size: 11px; font-variant-numeric: tabular-nums; }

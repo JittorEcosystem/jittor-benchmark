@@ -100,3 +100,18 @@ export function latestCaseRows(runs) {
   }
   return latest;
 }
+
+export function sortResultRows(rows, { sort = 0, weightsEnabled = false, speedup, weightOf }) {
+  const list = [...rows];
+  if (!sort) {
+    if (!weightsEnabled || !weightOf) return list;
+    return list.sort((left, right) => weightOf(right) - weightOf(left));
+  }
+  return list.sort((left, right) => {
+    const a = speedup(left);
+    const b = speedup(right);
+    if (a == null) return b == null ? 0 : 1;
+    if (b == null) return -1;
+    return (b - a) * sort;
+  });
+}

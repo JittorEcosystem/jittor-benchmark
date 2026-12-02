@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isTorchOomJittorOk, latestCaseRows, pairedModeSpeedups, resultState, scalingEfficiency, summarize } from '../dashboard/static/results.mjs';
+import { isTorchOomJittorOk, latestCaseRows, pairedModeSpeedups, resultState, scalingEfficiency, sortResultRows, summarize } from '../dashboard/static/results.mjs';
 
 function result(name, speedup, round = 1) {
   return { case: name, round, official: speedup == null ? null : { speedup } };
@@ -100,4 +100,18 @@ test('filters and sorts OpInfo operator sweep rows', () => {
   assert.deepEqual(sortOpinfoRows(rows, 'speedup-asc').map((r) => r.name), ['svd', 'add', 'rfft', 'skip_me']);
   assert.deepEqual(sortOpinfoRows(rows, 'speedup-desc').map((r) => r.name), ['add', 'svd', 'rfft', 'skip_me']);
   assert.deepEqual(sortOpinfoRows(rows, 'torch-desc').map((r) => r.name), ['svd', 'add', 'rfft', 'skip_me']);
+});
+
+test('sorts rows by priority weights only when weights are enabled', () => {
+  const weights = { a: 0, b: 100, c: 50 };
+  const rows = [
+    result('a', 1.5),
+    result('b', 1.1),
+    result('c', null),
+  ];
+  const opts = { speedup: (row) => row.official?.speedup, weightOf: (row) => weights[row.case] ?? 0 };
+  assert.deepEqual(sortResultRows(rows, { ...opts, sort: 0, weightsEnabled: false }).map((r) => r.case), ['a', 'b', 'c']);
+  assert.deepEqual(sortResultRows(rows, { ...opts, sort: 0, weightsEnabled: true }).map((r) => r.case), ['b', 'c', 'a']);
+  assert.deepEqual(sortResultRows(rows, { ...opts, sort: 1, weightsEnabled: true }).map((r) => r.case), ['a', 'b', 'c']);
+  assert.deepEqual(sortResultRows(rows, { ...opts, sort: -1, weightsEnabled: false }).map((r) => r.case), ['b', 'a', 'c']);
 });

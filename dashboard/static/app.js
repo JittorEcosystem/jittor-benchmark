@@ -1,4 +1,4 @@
-import { latestCaseRows, resultState as stateOf, scalingEfficiency, summarize } from "./results.mjs";
+import { latestCaseRows, resultState as stateOf, scalingEfficiency, sortResultRows, summarize } from "./results.mjs";
 import { initHistory } from "./history.mjs";
 import { initOperators } from "./operators.mjs";
 
@@ -27,6 +27,22 @@ const dateFormat = new Intl.DateTimeFormat("zh-CN", {
   timeZone: "Asia/Shanghai", month: "2-digit", day: "2-digit",
   hour: "2-digit", minute: "2-digit", second: "2-digit",
 });
+const WEIGHTS_STORAGE_KEY = "jittor-benchmark:weights-enabled";
+function loadWeightsEnabled() {
+  try {
+    return localStorage.getItem(WEIGHTS_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function saveWeightsEnabled(enabled) {
+  try {
+    localStorage.setItem(WEIGHTS_STORAGE_KEY, enabled ? "1" : "0");
+  } catch {
+    // ignore storage failures in restricted contexts
+  }
+}
+
 let data = { catalog: [], runs: [] };
 let sort = 0;
 let requesting = false;
@@ -34,6 +50,7 @@ let writes = Promise.resolve();
 let pendingWrites = 0;
 let weightVersion = 0;
 let weightMessage = "";
+let weightsEnabled = loadWeightsEnabled();
 const tabs = ["inference", "training", "operators", "queue", "history"];
 const commitHistory = initHistory();
 const operatorsView = initOperators();
@@ -112,6 +129,7 @@ function selectTab(tab) {
     byId(key + "-panel").hidden = !selected;
   }
   fillGroupOptions();
+  renderPriority();
   render();
   if (tab === "history" && data.catalog.length) commitHistory.refresh();
   if (tab === "operators") operatorsView.refresh();
@@ -134,12 +152,18 @@ function weightFor(model) {
 }
 
 function renderPriority() {
-  if (!data.priorities) return;
+  const bar = byId("priority");
+  if (!weightsEnabled || activeTab === "history" || !data.priorities) {
+    bar.hidden = true;
+    bar.textContent = "";
+    return;
+  }
   const current = data.priorities.current;
   const message = current
     ? `当前处理权重 ${current.weight} · ${current.models.length} 个模型`
     : "全部模型已通过正式测速且快于 PyTorch";
-  byId("priority").textContent = [message, weightMessage].filter(Boolean).join(" · ");
+  bar.textContent = [message, weightMessage].filter(Boolean).join(" · ");
+  bar.hidden = false;
 }
 
 function saveWeight(model, input) {
@@ -336,7 +360,8 @@ function renderInferenceRow(row) {
   const sub = textElement("span", label, "sub");
   sub.title = label;
   const heading = textElement("div", "", "model-heading");
-  heading.append(button, weightControl(row.case));
+  heading.append(button);
+  if (weightsEnabled) heading.append(weightControl(row.case));
   model.append(heading, sub);
   if (row.sha) {
     const revision = `Jittor ${row.sha.slice(0, 9)}${row.dirty ? " · 含本地改动" : ""}`;
@@ -436,46 +461,63 @@ function renderTrainingRow(pair, selectedRun) {
   button.title = "查看模型提交历史";
   button.addEventListener("click", () => openHistory(pair.model, "model"));
   linkHistoryRow(line, pair.model, "model");
-  heading.append(button, weightControl(pair.model));
+  heading.append(button);
+  if (weightsEnabled) heading.append(weightControl(pair.model));
   model.append(heading, textElement("span", description, "sub"));
   line.append(model, ...trainingCells(pair.cases[1], selectedRun), ...trainingCells(pair.cases[2], selectedRun, pair.cases[1]));
   return line;
 }
 
 function sortRows(rows, speedup, model) {
-  if (!sort) return rows.sort((left, right) => weightFor(model(right)) - weightFor(model(left)));
-  return rows.sort((left, right) => {
-    const a = speedup(left);
-    const b = speedup(right);
-    if (a == null) return b == null ? 0 : 1;
-    if (b == null) return -1;
-    return (b - a) * sort;
+  return sortResultRows(rows, {
+    sort,
+    weightsEnabled,
+    speedup,
+    weightOf: (item) => weightFor(model(item)),
   });
+}
+
+function renderQueueTask(task) {
+  const row = document.createElement("li");
+  const model = textElement("div", "", "model-heading");
+  model.append(textElement("strong", task.model));
+  if (weightsEnabled) model.append(weightControl(task.model));
+  const specs = textElement("div", "", "queue-specs");
+  const remaining = task.pending_cases;
+  specs.append(textElement("span", `${remaining.length}/${task.total_cases} 项规格待处理`, "queue-batch"));
+  if (remaining.length > 1 || remaining[0] !== task.model) {
+    const list = textElement("ul", "", "queue-cases");
+    list.append(...remaining.map((preset) => textElement("li", preset)));
+    specs.append(list);
+  }
+  row.append(model, specs);
+  return row;
 }
 
 function renderQueue() {
   if (!data.priorities) return;
+  if (!weightsEnabled) {
+    const tasks = data.priorities.queue.flatMap((group) => group.models);
+    if (!tasks.length) {
+      byId("queue-tasks").replaceChildren(textElement("p", "没有待处理的模型。", "empty"));
+      return;
+    }
+    const section = textElement("section", "", "queue-group");
+    const heading = textElement("div", "", "queue-heading");
+    heading.append(textElement("h2", "待处理模型"), textElement("span", `${tasks.length} 个模型`, "queue-batch"));
+    const models = textElement("ul", "", "queue-models");
+    for (const task of tasks) models.append(renderQueueTask(task));
+    section.append(heading, models);
+    byId("queue-tasks").replaceChildren(section);
+    return;
+  }
   const groups = data.priorities.queue.map((group, position) => {
     const section = textElement("section", "", "queue-group");
     const heading = textElement("div", "", "queue-heading");
     heading.append(textElement("h2", `权重 ${group.weight}`),
       textElement("span", `${position === 0 ? "当前批次 · " : ""}${group.models.length} 个模型`, "queue-batch"));
     const models = textElement("ul", "", "queue-models");
-    for (const task of group.models) {
-      const row = document.createElement("li");
-      const model = textElement("div", "", "model-heading");
-      model.append(textElement("strong", task.model), weightControl(task.model));
-      const specs = textElement("div", "", "queue-specs");
-      const remaining = task.pending_cases;
-      specs.append(textElement("span", `${remaining.length}/${task.total_cases} 项规格待处理`, "queue-batch"));
-      if (remaining.length > 1 || remaining[0] !== task.model) {
-        const list = textElement("ul", "", "queue-cases");
-        list.append(...remaining.map((preset) => textElement("li", preset)));
-        specs.append(list);
-      }
-      row.append(model, specs);
-      models.append(row);
-    }
+    for (const task of group.models) models.append(renderQueueTask(task));
     section.append(heading, models);
     return section;
   });
@@ -620,6 +662,14 @@ for (const tab of tabs) {
 byId("sort").addEventListener("click", () => {
   sort = sort === 1 ? -1 : 1;
   byId("sort").textContent = sort === 1 ? "加速比 ↓" : "加速比 ↑";
+  render();
+});
+const weightsToggle = byId("toggle-weights");
+weightsToggle.checked = weightsEnabled;
+weightsToggle.addEventListener("change", () => {
+  weightsEnabled = weightsToggle.checked;
+  saveWeightsEnabled(weightsEnabled);
+  renderPriority();
   render();
 });
 byId("refresh").addEventListener("click", refresh);
