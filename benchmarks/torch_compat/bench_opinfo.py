@@ -1020,6 +1020,10 @@ def main():
         if tv is not None and jv is not None:
             if math.isnan(tv) and math.isnan(jv):
                 agree = True
+            elif math.isinf(tv) and math.isinf(jv):
+                agree = (tv > 0) == (jv > 0)
+            elif not math.isfinite(tv) or not math.isfinite(jv):
+                agree = False
             else:
                 rel = abs(tv - jv) / max(1.0, abs(tv))
                 agree = rel <= tol
@@ -1032,8 +1036,8 @@ def main():
             "jittor_first_ms": jr.get("first_ms"),
             "ratio": ratio,
             "speedup": speedup,
-            "torch_val": tv,
-            "jittor_val": jv,
+            "torch_val": tv if (tv is None or math.isfinite(tv)) else None,
+            "jittor_val": jv if (jv is None or math.isfinite(jv)) else None,
             "agree": agree,
         })
 
@@ -1083,7 +1087,7 @@ def main():
     report_md = _render_report(compared, skipped, errors, meta)
     (out_dir / "opinfo_results.json").write_text(
         json.dumps({"meta": meta, "compared": compared, "skipped": skipped, "errors": errors},
-                   indent=2),
+                   indent=2, allow_nan=False),
         encoding="utf-8",
     )
     (out_dir / "opinfo_report.md").write_text(report_md, encoding="utf-8")

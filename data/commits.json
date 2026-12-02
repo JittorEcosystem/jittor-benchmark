@@ -369,291 +369,300 @@
     "subject": "perf(runtime): expand constant folding and add C++ fast CUDA-graph step replay"
   },
   {
-    "author_date": null,
-    "committed_at": 1796067131.2974646,
+    "author_date": 1796045512.0,
+    "committed_at": 1796047104.0,
     "first_seen": 1796067131.2974646,
     "last_seen": 1796067131.3034644,
     "sha": "cc8e91479ae03741858aabf40a7abaa2311b851f",
     "short_sha": "cc8e91479",
-    "subject": null
+    "subject": "perf(runtime): skip _no_input_storage in saved_storage_readers and extend C++ fast CUDA-graph replay to stateful training steps"
   },
   {
-    "author_date": null,
-    "committed_at": 1796067131.3094645,
+    "author_date": 1796045512.0,
+    "committed_at": 1796048024.0,
     "first_seen": 1796067131.3094645,
     "last_seen": 1796067131.3844628,
     "sha": "ba59a94fe115a51afd7e783cda2b8df9c7dec8b5",
     "short_sha": "ba59a94fe",
-    "subject": null
+    "subject": "perf(runtime): skip _no_input_storage in saved_storage_readers and extend C++ fast CUDA-graph replay to stateful training steps"
   },
   {
-    "author_date": null,
-    "committed_at": 1796067131.3144643,
-    "first_seen": 1796067131.3144643,
-    "last_seen": 1796067131.3194642,
-    "sha": "1d87f1738a7bd01a5f6da1d2272002bf15b99d65",
-    "short_sha": "1d87f1738",
-    "subject": null
-  },
-  {
-    "author_date": null,
-    "committed_at": 1796067131.325464,
+    "author_date": 1796054142.0,
+    "committed_at": 1796054142.0,
     "first_seen": 1796067131.325464,
     "last_seen": 1796067131.325464,
     "sha": "830c130784e16dc080a67f691474e172aeefb0d5",
     "short_sha": "830c13078",
-    "subject": null
+    "subject": "Optimize decode step-capture fast replay and module call dispatch"
   },
   {
-    "author_date": null,
-    "committed_at": 1796071292.9529138,
-    "first_seen": 1796071292.9529138,
-    "last_seen": 1796071292.9529138,
-    "sha": "9fa557327556f268d8c3db6502a952d4be0f9192",
-    "short_sha": "9fa557327",
-    "subject": null
+    "author_date": 1796054901.0,
+    "committed_at": 1796054901.0,
+    "first_seen": 1796067131.3144643,
+    "last_seen": 1796067131.3194642,
+    "sha": "1d87f1738a7bd01a5f6da1d2272002bf15b99d65",
+    "short_sha": "1d87f1738",
+    "subject": "perf(nccl): add in-place grouped/deferred all-reduce and per-bucket capture waits"
   },
   {
-    "author_date": null,
-    "committed_at": 1796075371.131233,
-    "first_seen": 1796075371.131233,
-    "last_seen": 1796075371.131233,
-    "sha": "b389e449a61b5108aa962585ce0989600b219186",
-    "short_sha": "b389e449a",
-    "subject": null
-  },
-  {
-    "author_date": null,
-    "committed_at": 1796082560.3867092,
-    "first_seen": 1796082560.3867092,
-    "last_seen": 1796082560.3867092,
-    "sha": "57331c2c96d4ea85b0122a8631a2be97ee7e900b",
-    "short_sha": "57331c2c9",
-    "subject": null
-  },
-  {
-    "author_date": null,
-    "committed_at": 1796087234.7674634,
+    "author_date": 1796063775.0,
+    "committed_at": 1796063839.0,
     "first_seen": 1796087234.7674634,
     "last_seen": 1796103674.6398222,
     "sha": "4d05b625a905214c7eeb4dbd5f03f7eee5cd7fd1",
     "short_sha": "4d05b625a",
-    "subject": null
+    "subject": "perf(cuda): generalize cuBLASLt plan search and enable half/bf16 cuDNN capture benchmarking"
   },
   {
-    "author_date": null,
-    "committed_at": 1796088400.403691,
+    "author_date": 1796067023.0,
+    "committed_at": 1796067075.0,
+    "first_seen": 1796071292.9529138,
+    "last_seen": 1796071292.9529138,
+    "sha": "9fa557327556f268d8c3db6502a952d4be0f9192",
+    "short_sha": "9fa557327",
+    "subject": "Optimize Vision & Audio CUDA inference paths (conv1d/conv2d, conv_transpose2d, SDPA/MHA views, parallel linear)"
+  },
+  {
+    "author_date": 1796070330.0,
+    "committed_at": 1796070330.0,
+    "first_seen": 1796075371.131233,
+    "last_seen": 1796075371.131233,
+    "sha": "b389e449a61b5108aa962585ce0989600b219186",
+    "short_sha": "b389e449a",
+    "subject": "perf(runtime): optimize SFRLAllocator with intrusive RB-tree and accelerate eager CUDA dispatch and mean"
+  },
+  {
+    "author_date": 1796080367.0,
+    "committed_at": 1796080367.0,
+    "first_seen": 1796082560.3867092,
+    "last_seen": 1796082560.3867092,
+    "sha": "57331c2c96d4ea85b0122a8631a2be97ee7e900b",
+    "short_sha": "57331c2c9",
+    "subject": "Optimize CUDA stock training kernels (D=64 FP32 FlashAttention-2, L2-resident BatchNorm, capture cuDNN autotune)"
+  },
+  {
+    "author_date": 1796082779.0,
+    "committed_at": 1796082779.0,
     "first_seen": 1796088400.403691,
     "last_seen": 1796088400.403691,
     "sha": "44bd2969eeff72156ee7dea4d5e6b336ec94c722",
     "short_sha": "44bd2969e",
-    "subject": null
+    "subject": "Optimize BF16 fused AdamW, warp-direct vectorized CUDA reductions, and L2-aware scheduling"
   },
   {
-    "author_date": null,
-    "committed_at": 1796089935.8038187,
+    "author_date": 1796081574.0,
+    "committed_at": 1796085441.0,
     "first_seen": 1796089935.8038187,
     "last_seen": 1796089935.8068187,
     "sha": "dd8f562eb625cb64738bcf86dfbb596533da9277",
     "short_sha": "dd8f562eb",
-    "subject": null
+    "subject": "perf(nccl): add sparse scatter-add gradient all-gather and deferred gather waits for DDP"
   },
   {
-    "author_date": null,
-    "committed_at": 1796103674.6378224,
+    "author_date": 1796100808.0,
+    "committed_at": 1796100808.0,
     "first_seen": 1796103674.6378224,
     "last_seen": 1796103674.6378224,
     "sha": "54a5e56452a06647fd7487311d91314898887904",
     "short_sha": "54a5e5645",
-    "subject": null
+    "subject": "perf(cuda): optimize LLM inference with fused gated MLP, sandwich RMSNorm, persistent GEMV, and capture prefix skip"
   },
   {
-    "author_date": null,
-    "committed_at": 1796117839.9670513,
+    "author_date": 1796111539.0,
+    "committed_at": 1796111539.0,
     "first_seen": 1796117839.9670513,
     "last_seen": 1796119588.2375686,
     "sha": "b1949d58ddf07798650da7834eed2c4affd7b154",
     "short_sha": "b1949d58d",
-    "subject": null
+    "subject": "Merge pull request #18343 from Jittor/perf/wave46-47-combined"
   },
   {
-    "author_date": null,
-    "committed_at": 1796123697.260189,
+    "author_date": 1796118281.0,
+    "committed_at": 1796121471.0,
     "first_seen": 1796123697.260189,
     "last_seen": 1796123697.267189,
     "sha": "2da161af26d41b783937183ae6bbbeb7d46d9151",
     "short_sha": "2da161af2",
-    "subject": null
+    "subject": "perf(cuda): enable eager interleaved RoPE fusion and improve BF16 cuBLASLt plan search"
   },
   {
-    "author_date": null,
-    "committed_at": 1796125989.5769498,
+    "author_date": 1796122971.0,
+    "committed_at": 1796124043.0,
     "first_seen": 1796125989.5769498,
     "last_seen": 1796125989.5769498,
     "sha": "005180ded3ec09e671edd8b0d1a42f4a5812b8ed",
     "short_sha": "005180ded",
-    "subject": null
+    "subject": "Optimize BF16 training FA2 backward, SwiGLU fusion, and RMSNorm routing"
   },
   {
-    "author_date": null,
-    "committed_at": 1796127411.1409793,
+    "author_date": 1796125412.0,
+    "committed_at": 1796125412.0,
     "first_seen": 1796127411.1409793,
     "last_seen": 1796127411.1409793,
     "sha": "0889b326d01c90fdff56dcc4345cd03cf16165e6",
     "short_sha": "0889b326d",
-    "subject": null
+    "subject": "Optimize CUDA encoder attention, StepCapture NN/packed linears, and LayerNorm blocks"
   },
   {
-    "author_date": null,
-    "committed_at": 1796129624.9980888,
+    "author_date": 1796125412.0,
+    "committed_at": 1796127365.0,
     "first_seen": 1796129624.9980888,
     "last_seen": 1796129624.9980888,
     "sha": "a08b299e702716269b0914042d91c544494f4efe",
     "short_sha": "a08b299e7",
-    "subject": null
+    "subject": "Optimize CUDA encoder attention, StepCapture NN/packed linears, and LayerNorm blocks"
   },
   {
-    "author_date": null,
-    "committed_at": 1796135996.0045955,
-    "first_seen": 1796135996.0045955,
-    "last_seen": 1796135996.0045955,
-    "sha": "22c58dd31fd2cc1037780dad19f64439befe04ea",
-    "short_sha": "22c58dd31",
-    "subject": null
-  },
-  {
-    "author_date": null,
-    "committed_at": 1796136306.573013,
+    "author_date": 1796128954.0,
+    "committed_at": 1796128954.0,
     "first_seen": 1796136306.573013,
     "last_seen": 1796136306.5820131,
     "sha": "8fbfeb19350e1491b836ada979ca21de4e1bf6e3",
     "short_sha": "8fbfeb193",
-    "subject": null
+    "subject": "Optimize CUDA GroupNorm, cuDNN conv epilogue/bwd_w, nearest2x resize, and FP32 SDPA for Diffusion UNet/VAE"
   },
   {
-    "author_date": null,
-    "committed_at": 1796145956.3039157,
+    "author_date": 1796132826.0,
+    "committed_at": 1796132826.0,
+    "first_seen": 1796135996.0045955,
+    "last_seen": 1796135996.0045955,
+    "sha": "22c58dd31fd2cc1037780dad19f64439befe04ea",
+    "short_sha": "22c58dd31",
+    "subject": "perf(cuda): optimize tiny/small-col batched matmul, WarpSelect topk, fused strided softmax-sum, and StepCapture FP32 NN epilogues"
+  },
+  {
+    "author_date": 1796145113.0,
+    "committed_at": 1796145113.0,
     "first_seen": 1796145956.3039157,
     "last_seen": 1796146847.7938747,
     "sha": "8218a1cfba6ff6e31d5b6b7487570e5a5e33611f",
     "short_sha": "8218a1cfb",
-    "subject": null
+    "subject": "perf(cuda): double-buffered FP16 FA2, pending-contiguous unwrap, short FP16/FP32 attention, and capture-safe cuDNN probe"
   },
   {
-    "author_date": null,
-    "committed_at": 1796147356.9662268,
+    "author_date": 1796145318.0,
+    "committed_at": 1796145318.0,
     "first_seen": 1796147356.9662268,
     "last_seen": 1796147356.9662268,
     "sha": "074c17fcfc2873a43e6994fb080a618961b40c01",
     "short_sha": "074c17fcf",
-    "subject": null
+    "subject": "cuda: row-sparse BF16 Tensor Core MoE backward and fused SwiGLU gate+up training"
   },
   {
-    "author_date": null,
-    "committed_at": 1796149073.4830627,
+    "author_date": 1796145363.0,
+    "committed_at": 1796145363.0,
     "first_seen": 1796149073.4830627,
     "last_seen": 1796154085.4105043,
     "sha": "2695bb54e4b5a625b9c59f4b1b9f461b526a66c4",
     "short_sha": "2695bb54e",
-    "subject": null
+    "subject": "Merge pull request #18359 from Jittor/fix/step-capture-auto-flush"
   },
   {
-    "author_date": null,
-    "committed_at": 1796153199.9763558,
+    "author_date": 1796151003.0,
+    "committed_at": 1796151003.0,
     "first_seen": 1796153199.9763558,
     "last_seen": 1796153336.0137343,
     "sha": "aa7a19232eb60d0b69902a34497d24fdeace2df1",
     "short_sha": "aa7a19232",
-    "subject": null
+    "subject": "perf(cuda): Wave 50A iter6d FA2 head_dim=128 and StepCapture pool/pack budget"
   },
   {
-    "author_date": null,
-    "committed_at": 1796157074.094896,
+    "author_date": 1796154433.0,
+    "committed_at": 1796154433.0,
     "first_seen": 1796157074.094896,
     "last_seen": 1796157074.094896,
     "sha": "9d32307691a25151ece4f160235779234f41136b",
     "short_sha": "9d3230769",
-    "subject": null
+    "subject": "fix(compat): preserve operand placement in C++ fast scalar_division"
   },
   {
-    "author_date": null,
-    "committed_at": 1796164534.7120106,
-    "first_seen": 1796164534.7120106,
-    "last_seen": 1796164534.7120106,
-    "sha": "3edd534623e766661855aa9a398cd7117f150de0",
-    "short_sha": "3edd53462",
-    "subject": null
-  },
-  {
-    "author_date": null,
-    "committed_at": 1796167018.2310598,
+    "author_date": 1796162054.0,
+    "committed_at": 1796162054.0,
     "first_seen": 1796167018.2310598,
     "last_seen": 1796167018.2310598,
     "sha": "de9e130389c55625d463a8f719bce6fa416ffe59",
     "short_sha": "de9e13038",
-    "subject": null
+    "subject": "perf(cuda): optimize NHWC dense CV resize, depthwise, GRN, concat, and scaled residual LN"
   },
   {
-    "author_date": null,
-    "committed_at": 1796179041.7065322,
+    "author_date": 1796163380.0,
+    "committed_at": 1796163380.0,
+    "first_seen": 1796164534.7120106,
+    "last_seen": 1796164534.7120106,
+    "sha": "3edd534623e766661855aa9a398cd7117f150de0",
+    "short_sha": "3edd53462",
+    "subject": "Fix CogVideoX capture parity and fuse low-BH FP16 prefix-RoPE MMA attention"
+  },
+  {
+    "author_date": 1796177014.0,
+    "committed_at": 1796177014.0,
     "first_seen": 1796179041.7065322,
     "last_seen": 1796179041.7065322,
     "sha": "86e7054c7986301c359ecb8a95ee944059532590",
     "short_sha": "86e7054c7",
-    "subject": null
+    "subject": "perf(cuda): fuse selective scan, Winograd F(4x4,3x3), NHWC LN/AAP, and NCHW resize"
   },
   {
-    "author_date": null,
-    "committed_at": 1796183009.499119,
+    "author_date": 1796180657.0,
+    "committed_at": 1796180657.0,
     "first_seen": 1796183009.499119,
     "last_seen": 1796183009.499119,
     "sha": "404d361006a68008b1dc1f837008b6f9314c5cb5",
     "short_sha": "404d36100",
-    "subject": null
+    "subject": "perf(cuda): optimize sparse MoE routing/gather/index_add/SwiGLU and DeBERTa-v3 relative attention"
   },
   {
-    "author_date": null,
-    "committed_at": 1796196805.6347895,
+    "author_date": 1796194805.0,
+    "committed_at": 1796194805.0,
     "first_seen": 1796196805.6347895,
     "last_seen": 1796196805.6367893,
     "sha": "c53814905d97f135679ddb219f42445ad77402af",
     "short_sha": "c53814905",
-    "subject": null
+    "subject": "perf(cuda): optimize BF16 GQA/sliding/wide FA2 and packed QKV norm+RoPE fusion"
   },
   {
-    "author_date": null,
-    "committed_at": 1796198278.3973308,
+    "author_date": 1796196444.0,
+    "committed_at": 1796196444.0,
     "first_seen": 1796198278.3973308,
     "last_seen": 1796198278.3993306,
     "sha": "abea22f5420aa3378244f26838b3a61dcd3fbee6",
     "short_sha": "abea22f54",
-    "subject": null
+    "subject": "perf(cuda): optimize Transformer training attention, tanh GELU, and fused AdamW"
   },
   {
-    "author_date": null,
-    "committed_at": 1796214460.335979,
-    "first_seen": 1796214460.335979,
-    "last_seen": 1796214460.335979,
-    "sha": "03f1d4ec4e73e8f1c26fb948393f80776d0edb79",
-    "short_sha": "03f1d4ec4",
-    "subject": null
-  },
-  {
-    "author_date": null,
-    "committed_at": 1796218674.8209484,
+    "author_date": 1796211123.0,
+    "committed_at": 1796211123.0,
     "first_seen": 1796218674.8209484,
     "last_seen": 1796218674.8289485,
     "sha": "47fdff8748dce2c07df6b35e75781d54e205c9dc",
     "short_sha": "47fdff874",
-    "subject": null
+    "subject": "perf(ddp): unequal-length sparse embedding all-gather and eager AdamW overlap on SHM"
   },
   {
-    "author_date": null,
-    "committed_at": 1796242043.6345851,
+    "author_date": 1796211994.0,
+    "committed_at": 1796211994.0,
+    "first_seen": 1796214460.335979,
+    "last_seen": 1796214460.335979,
+    "sha": "03f1d4ec4e73e8f1c26fb948393f80776d0edb79",
+    "short_sha": "03f1d4ec4",
+    "subject": "fix(runtime,compat): trace ModuleRegions observe and route nn reset_parameters through torch.nn.init"
+  },
+  {
+    "author_date": 1796235402.0,
+    "committed_at": 1796235402.0,
     "first_seen": 1796242043.6345851,
     "last_seen": 1796242043.639585,
     "sha": "120d7ad11975d5f4fd303ec46853d2d0e9bc37f0",
     "short_sha": "120d7ad11",
-    "subject": null
+    "subject": "Optimize CUDA Transformer training kernels for relative attention, FP32 SDPA, and fused dropout-residual LayerNorm"
+  },
+  {
+    "author_date": 1796241969.0,
+    "committed_at": 1796241969.0,
+    "first_seen": 1796243601.5675516,
+    "last_seen": 1796248726.783775,
+    "sha": "f2b2dfa27777bff625dcbe5d95608ecf8f2e6544",
+    "short_sha": "f2b2dfa27",
+    "subject": "Merge pull request #18391 from LDYang694/perf/deberta-roberta-train-opt"
   }
 ]
