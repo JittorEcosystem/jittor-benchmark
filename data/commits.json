@@ -664,5 +664,14 @@
     "sha": "f2b2dfa27777bff625dcbe5d95608ecf8f2e6544",
     "short_sha": "f2b2dfa27",
     "subject": "Merge pull request #18391 from LDYang694/perf/deberta-roberta-train-opt"
+  },
+  {
+    "author_date": 1796460433.0,
+    "committed_at": 1796460433.0,
+    "first_seen": 1796464872.5618343,
+    "last_seen": 1796487607.4361804,
+    "sha": "9955c2be8916831c6fa4a2ec85bf19c0d6decd02",
+    "short_sha": "9955c2be8",
+    "subject": "Merge pull request #18492 from LDYang694/fix/sol-round8-correctness-bugs"
   }
 ]
