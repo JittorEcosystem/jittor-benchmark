@@ -57,8 +57,15 @@ def train_steps(namespace, config, args, execution, parity, finish, out):
         lr = torch.tensor(lr, device=accelerator.device)
         optimizer_options['capturable'] = True
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, **optimizer_options)
-    scheduler = get_linear_schedule_with_warmup(optimizer, num_warmup_steps=100,
-                                               num_training_steps=len(train) * config['num_epochs'])
+    # Accelerate's AcceleratedScheduler steps the wrapped scheduler once per
+    # process on every optimizer step (matching len(train) before sharding).
+    # Scale num_warmup_steps by num_processes so multi-rank runs keep the same
+    # per-step warmup ramp as single-rank runs.
+    scheduler = get_linear_schedule_with_warmup(
+        optimizer,
+        num_warmup_steps=100 * accelerator.num_processes,
+        num_training_steps=len(train) * config['num_epochs'],
+    )
     model, optimizer, train, evaluation, scheduler = accelerator.prepare(model, optimizer, train, evaluation, scheduler)
     named_parameters = tuple(model.named_parameters())
     runners = {}

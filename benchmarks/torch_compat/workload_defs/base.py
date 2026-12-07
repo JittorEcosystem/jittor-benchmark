@@ -57,6 +57,13 @@ def deterministic_init(torch, model, seed):
     ``1/sqrt(fan_in)`` for matrices and kernels, ones for a 1-D ``weight``
     (norm layers), zeros for a 1-D ``bias``.
     """
+    config = getattr(model, "config", None)
+    t5_q_scale = None
+    if getattr(config, "model_type", None) == "t5" and getattr(config, "d_kv", None):
+        # T5Attention omits the 1/sqrt(d_kv) attention-score divisor and folds it
+        # into q.weight (Mesh-TensorFlow init). Preserve that scale so attention
+        # logits stay in T5's designed operating range.
+        t5_q_scale = np.float32(1.0 / math.sqrt(int(config.d_kv)))
     with torch.no_grad():
         for name, parameter in model.named_parameters():
             shape = tuple(parameter.shape)
@@ -70,6 +77,8 @@ def deterministic_init(torch, model, seed):
                 rng = np.random.default_rng([seed, zlib.crc32(name.encode())])
                 value = (rng.standard_normal(shape, dtype=np.float32)
                          / np.float32(math.sqrt(fan_in)))
+                if t5_q_scale is not None and name.endswith(".q.weight"):
+                    value = value * t5_q_scale
             parameter.copy_(torch.tensor(value, device=parameter.device)
                             .to(parameter.dtype))
 

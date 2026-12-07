@@ -48,9 +48,13 @@ MODEL_CASES = {
 }
 
 
-def hf(group, cls, config, task, shape, *, dtype="float32", checkpoint="", masked_outputs=None, **config_options):
+def hf(group, cls, config, task, shape, *, dtype="float32", checkpoint="", masked_outputs=None,
+       torch_uncompilable=False, **config_options):
+    options = {"config_type": config, "config": config_options}
+    if torch_uncompilable:
+        options["torch_uncompilable"] = True
     return ModelCase(group, "transformers", cls, task, shape, dtype, checkpoint,
-                     {"config_type": config, "config": config_options}, masked_outputs or {})
+                     options, masked_outputs or {})
 
 
 MODEL_CASES.update({
@@ -192,8 +196,10 @@ MODEL_CASES.update({
               (1, 1024, 128), hidden_size=768, num_hidden_layers=12, num_attention_heads=12,
               max_length=1024, num_mel_bins=128),
     "encodec": hf("audio", "EncodecModel", "encodec", "audio encode and decode", (1, 1, 24000)),
+    # PyTorch 2.11 Dynamo crashes in torch.cond inside transformers'
+    # _cache_dependant_input_preparation_exporting on BarkModel.generate.
     "bark": hf("audio", "BarkModel", "", "greedy speech synthesis", (1, 16),
-               checkpoint="suno/bark-small"),
+               checkpoint="suno/bark-small", torch_uncompilable=True),
     "cosyvoice": ModelCase("audio", "cosyvoice", "AutoModel", "vocoder inference", (1, 80, 100),
                            checkpoint="FunAudioLLM/CosyVoice2-0.5B"),
     **{
@@ -236,6 +242,31 @@ class Inputs:
 
         pixels = self.random.integers(0, 256, size=(*shape, 3), dtype="uint8")
         return Image.fromarray(pixels)
+
+    def structured_image(self, shape):
+        import numpy as np
+        from PIL import Image, ImageDraw
+
+        height, width = shape
+        yy = np.linspace(0.0, 1.0, height, dtype=np.float32)[:, None]
+        xx = np.linspace(0.0, 1.0, width, dtype=np.float32)[None, :]
+        red = 40.0 + 170.0 * (1.0 - yy) + 20.0 * xx
+        green = 60.0 + 130.0 * yy + 30.0 * (1.0 - xx)
+        blue = 90.0 + 120.0 * (1.0 - yy) + 25.0 * xx
+        pixels = np.clip(np.stack([red, green, blue], axis=-1), 0, 255).astype(np.uint8)
+        image = Image.fromarray(pixels)
+        draw = ImageDraw.Draw(image)
+        for _ in range(6):
+            x0 = int(self.random.integers(0, max(1, width // 2)))
+            y0 = int(self.random.integers(0, max(1, height // 2)))
+            x1 = int(self.random.integers(x0 + max(8, width // 8), width))
+            y1 = int(self.random.integers(y0 + max(8, height // 8), height))
+            color = tuple(int(c) for c in self.random.integers(30, 230, size=3))
+            if int(self.random.integers(0, 2)) == 0:
+                draw.rectangle([x0, y0, x1, y1], fill=color)
+            else:
+                draw.ellipse([x0, y0, x1, y1], fill=color)
+        return image
 
     def place(self, tensor):
         dtype = self.dtype if tensor.is_floating_point() else tensor.dtype
@@ -291,16 +322,17 @@ def processor_batch(case, assets, inputs):
         from transformers import AutoProcessor as factory
 
     processor = factory.from_pretrained(assets, local_files_only=True)
+    if case.scope == "vision-language prefill":
+        image = inputs.structured_image(case.shape)
+        content = [{"type": "image", "image": image}, {"type": "text", "text": "Describe this image."}]
+        prompt = processor.apply_chat_template([{"role": "user", "content": content}],
+                                               tokenize=False, add_generation_prompt=True)
+        return processor(text=[prompt], images=[image], return_tensors="pt")
     image = inputs.image(case.shape)
     if case.scope == "image prompt segmentation":
         point = [case.shape[1] // 2, case.shape[0] // 2]
         points, labels = ([[[point]]], [[[1]]]) if case.model == "Sam2Model" else ([[point]], [[1]])
         return processor(images=image, input_points=points, input_labels=labels, return_tensors="pt")
-    if case.scope == "vision-language prefill":
-        content = [{"type": "image", "image": image}, {"type": "text", "text": "Describe this image."}]
-        prompt = processor.apply_chat_template([{"role": "user", "content": content}],
-                                               tokenize=False, add_generation_prompt=True)
-        return processor(text=[prompt], images=[image], return_tensors="pt")
     return processor(images=image, text=["a person"], return_tensors="pt")
 
 
@@ -334,6 +366,8 @@ def transformer_model(torch, case, assets, inputs):
     forward = None
     if needs_processor(case):
         kwargs = processor_inputs(torch, case, model, assets, inputs)
+        if case.scope.endswith("prefill") and "logits_to_keep" in signature(model.forward).parameters:
+            kwargs["logits_to_keep"] = 1
     elif case.scope in ("image features", "semantic mask prediction", "monocular depth estimation", "object detection"):
         kwargs["pixel_values"] = inputs.real(case.shape)
     elif case.model == "CLIPModel":
