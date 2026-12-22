@@ -105,6 +105,12 @@ export function initHistory() {
   let sortField = "jittor_ms_delta_pct";
   let direction = 1;
   let refreshing = false;
+  let platformFilter = "cuda";
+  const withPlatform = (path) => {
+    if (!platformFilter) return path;
+    const sep = path.includes("?") ? "&" : "?";
+    return `${path}${sep}platform=${encodeURIComponent(platformFilter)}`;
+  };
   let historyRequest, diffRequest;
 
   function setCatalog(catalog) {
@@ -160,7 +166,7 @@ export function initHistory() {
     const field = target.value.slice(0, separator);
     const selection = target.value.slice(separator + 1);
     try {
-      const rows = await request(`/api/history?${new URLSearchParams({ [field]: selection })}`, requestId.signal);
+      const rows = await request(withPlatform(`/api/history?${new URLSearchParams({ [field]: selection })}`), requestId.signal);
       if (requestId.signal.aborted) return;
       if (!rows.length) {
         status.textContent = "此预设暂无带提交 SHA 的测速结果。";
@@ -247,7 +253,7 @@ export function initHistory() {
     status.textContent = "正在对照提交…";
     try {
       const query = new URLSearchParams({ base: base.value, head: head.value });
-      const result = await request(`/api/compare?${query}`, requestId.signal);
+      const result = await request(withPlatform(`/api/compare?${query}`), requestId.signal);
       if (requestId.signal.aborted) return;
       diff = result.rows;
       const totals = result.summary;
@@ -263,7 +269,7 @@ export function initHistory() {
     if (refreshing) return;
     refreshing = true;
     try {
-      commits = await request("/api/commits");
+      commits = await request(withPlatform("/api/commits"));
       for (const select of [timeline, base, head]) {
         const selected = select.value;
         select.replaceChildren(...[...commits].reverse().map((commit) => new Option(commitLabel(commit), commit.sha)));
@@ -292,5 +298,5 @@ export function initHistory() {
       renderDiff();
     });
   }
-  return { setCatalog, open, refresh };
+  return { setCatalog, setPlatform(p) { platformFilter = p || "cuda"; }, open, refresh };
 }

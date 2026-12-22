@@ -664,12 +664,63 @@ def _build_op_runner(torch, np, entry, device, dtype, scale):
 # Worker (runs all selected ops in ONE fresh process for one runtime)
 # ---------------------------------------------------------------------------
 
-def _sync(torch, runtime, device, out):
+def _detect_npu_info():
+    info = {}
+    try:
+        out = subprocess.check_output(["npu-smi", "info"], text=True, stderr=subprocess.DEVNULL, timeout=10)
+        for line in out.splitlines():
+            m = re.match(r"^\|\s*(\d+)\s+(\S+)\s+\|\s*OK", line)
+            if m:
+                info["npu_name"] = f"Ascend {m.group(2)}"
+                break
+    except Exception:
+        pass
+    for cand in (
+        Path("/usr/local/Ascend/ascend-toolkit/latest/aarch64-linux/ascend_toolkit_install.info"),
+        Path("/usr/local/Ascend/ascend-toolkit/latest/x86_64-linux/ascend_toolkit_install.info"),
+    ):
+        try:
+            if cand.is_file():
+                for line in cand.read_text(encoding="utf-8", errors="ignore").splitlines():
+                    if line.startswith("version="):
+                        info["cann_version"] = line.split("=", 1)[1].strip()
+                        break
+        except Exception:
+            pass
+        if "cann_version" in info:
+            break
+    return info
+
+
+def _sync(torch, runtime, device, out, sync_mode="legacy"):
     if runtime == "jittor":
         import jittor as jt
+        dev_sync = device != "cpu"
         t = _extract_primary_tensor(torch, out)
-        if t is not None:
-            jt.sync([t], device_sync=device != "cpu")
+        if sync_mode == "single":
+            if t is not None:
+                jt.sync([t], device_sync=False)
+            jt.sync_all(dev_sync)
+        else:
+            if t is not None:
+                jt.sync([t], device_sync=dev_sync)
+            jt.sync_all(dev_sync)
+    elif device == "cuda" and torch.cuda.is_available():
+        torch.cuda.synchronize()
+    elif device == "npu" and hasattr(torch, "npu"):
+        torch.npu.synchronize()
+
+
+def _sync_batch(torch, runtime, device, outs):
+    if runtime == "jittor":
+        import jittor as jt
+        tensors = []
+        for out in outs:
+            t = _extract_primary_tensor(torch, out)
+            if t is not None:
+                tensors.append(t)
+        if tensors:
+            jt.sync(tensors, device_sync=False)
         jt.sync_all(device != "cpu")
     elif device == "cuda" and torch.cuda.is_available():
         torch.cuda.synchronize()
@@ -696,20 +747,36 @@ def _run_worker(args):
 
     os.environ.pop("JITTOR_TORCH_SHIM", None)
     import torch
+    runner_device = args.device
     if args.runtime == "jittor":
         if not hasattr(torch, "_torch_compat_install_context"):
             raise SystemExit("torch did not resolve to the Jittor shim")
         import jittor as jt
         if args.device == "cpu":
             jt.flags.use_cuda = 0
-        elif args.device == "cuda":
+        elif args.device in ("cuda", "npu"):
             jt.flags.use_cuda = 1
+            if args.device == "npu":
+                runner_device = "cuda"
+                if hasattr(jt.flags, "acl_allow_hf32"):
+                    jt.flags.acl_allow_hf32 = 0
     else:
         if not hasattr(torch, "_C") or hasattr(torch, "_torch_compat_install_context"):
             raise SystemExit("torch did not resolve to independent binary PyTorch")
+        if args.device == "npu":
+            import torch_npu  # noqa: F401
+            torch.npu.set_device(0)
+            if hasattr(torch.npu, "set_compile_mode"):
+                torch.npu.set_compile_mode(jit_compile=False)
+            for unit in ("matmul", "conv"):
+                owner = getattr(torch.npu, unit, None)
+                if owner is not None and hasattr(owner, "allow_hf32"):
+                    owner.allow_hf32 = False
 
     dtype = getattr(torch, args.dtype)
     inventory = _select_entries(discover_opinfo_inventory(args.jittor_root), args)
+    sync_mode = getattr(args, "sync_mode", "legacy") or "legacy"
+    batch_calls = max(1, int(getattr(args, "batch_calls", 10) or 10))
 
     rows = []
     for entry in inventory:
@@ -720,50 +787,73 @@ def _run_worker(args):
             "status": "ok",
         }
         try:
-            fn, shape_desc = _build_op_runner(torch, np, entry, args.device, dtype, args.scale)
-            row["shape"] = shape_desc
-            if fn is None:
-                row["status"] = "skipped"
-                row["reason"] = shape_desc
-                rows.append(row)
-                continue
+            with torch.no_grad():
+                fn, shape_desc = _build_op_runner(torch, np, entry, runner_device, dtype, args.scale)
+                row["shape"] = shape_desc
+                if fn is None:
+                    row["status"] = "skipped"
+                    row["reason"] = shape_desc
+                    rows.append(row)
+                    continue
 
-            # First call (includes JIT compile for Jittor)
-            t_first = time.perf_counter()
-            out = fn()
-            _sync(torch, args.runtime, args.device, out)
-            row["first_ms"] = (time.perf_counter() - t_first) * 1000.0
-            row["value"] = _summary_scalar(torch, out)
-
-            for _ in range(args.warmup):
+                # First call (includes JIT compile for Jittor)
+                t_first = time.perf_counter()
                 out = fn()
-                _sync(torch, args.runtime, args.device, out)
+                _sync(torch, args.runtime, args.device, out, sync_mode=sync_mode)
+                row["first_ms"] = (time.perf_counter() - t_first) * 1000.0
+                row["value"] = _summary_scalar(torch, out)
 
-            times_ms = []
-            for _ in range(args.repeats):
-                t0 = time.perf_counter()
-                out = fn()
-                _sync(torch, args.runtime, args.device, out)
-                times_ms.append((time.perf_counter() - t0) * 1000.0)
-            row["median_ms"] = statistics.median(times_ms)
-            row["min_ms"] = min(times_ms)
+                for _ in range(args.warmup):
+                    out = fn()
+                    _sync(torch, args.runtime, args.device, out, sync_mode=sync_mode)
+
+                times_ms = []
+                if sync_mode == "batch":
+                    for _ in range(args.repeats):
+                        t0 = time.perf_counter()
+                        outs = [fn() for _ in range(batch_calls)]
+                        _sync_batch(torch, args.runtime, args.device, outs)
+                        times_ms.append((time.perf_counter() - t0) * 1000.0 / batch_calls)
+                else:
+                    for _ in range(args.repeats):
+                        t0 = time.perf_counter()
+                        out = fn()
+                        _sync(torch, args.runtime, args.device, out, sync_mode=sync_mode)
+                        times_ms.append((time.perf_counter() - t0) * 1000.0)
+                row["median_ms"] = statistics.median(times_ms)
+                row["min_ms"] = min(times_ms)
         except Exception as exc:
             row["status"] = "error"
             row["error"] = f"{type(exc).__name__}: {exc}"
         rows.append(row)
 
-    env_meta = {"runtime": args.runtime}
+    env_meta = {"runtime": args.runtime, "sync_mode": sync_mode}
+    if sync_mode == "batch":
+        env_meta["batch_calls"] = batch_calls
     try:
         if args.runtime == "torch":
             env_meta["torch_version"] = getattr(torch, "__version__", None)
             if args.device == "cuda" and torch.cuda.is_available():
                 env_meta["gpu"] = torch.cuda.get_device_name(0)
+            elif args.device == "npu":
+                import torch_npu
+                env_meta["torch_npu_version"] = getattr(torch_npu, "__version__", None)
+                npu_info = _detect_npu_info()
+                env_meta["gpu"] = npu_info.get("npu_name") or "Ascend NPU"
+                if "cann_version" in npu_info:
+                    env_meta["cann_version"] = npu_info["cann_version"]
         else:
             import jittor as jt
             env_meta["jittor_version"] = getattr(jt, "__version__", None)
             env_meta["jittor_cuda"] = getattr(getattr(jt, "compiler", None), "cuda_version", None)
             if args.device == "cuda" and hasattr(torch, "cuda") and torch.cuda.is_available():
                 env_meta["gpu"] = torch.cuda.get_device_name(0)
+            elif args.device == "npu":
+                npu_info = _detect_npu_info()
+                env_meta["gpu"] = npu_info.get("npu_name") or "Ascend NPU"
+                env_meta["acl_allow_hf32"] = int(getattr(jt.flags, "acl_allow_hf32", 0))
+                if "cann_version" in npu_info:
+                    env_meta["cann_version"] = npu_info["cann_version"]
     except Exception:
         pass
     out_path = Path(args.worker_out)
@@ -818,7 +908,10 @@ def _worker_env(runtime, args, state):
         env["PYTHONPATH"] = os.pathsep.join(py_entries)
         env["JITTOR_HOME"] = str(state / "jittor-home")
         env["JITTOR_TORCH_CACHE_ROOT"] = str(state / "torch-shim")
-        env["cache_name"] = "bench-opinfo"
+        if not env.get("cache_dir"):
+            env["cache_name"] = "bench-opinfo"
+        if args.device == "npu":
+            env.setdefault("JT_ACL_ALLOW_HF32", "0")
         if args.device == "cpu":
             env["JT_BACKEND"] = "cpu"
             env["JT_USE_CUDA"] = "0"
@@ -933,6 +1026,10 @@ def main():
     parser.add_argument("--ops", default=None, help="comma-separated OpInfo operator names")
     parser.add_argument("--warmup", type=int, default=2)
     parser.add_argument("--repeats", type=int, default=7)
+    parser.add_argument("--sync-mode", choices=("legacy", "single", "batch"), default="legacy",
+                        help="sync protocol: legacy (double sync), single (1:1 device wait), batch (N calls per sync)")
+    parser.add_argument("--batch-calls", type=int, default=10,
+                        help="number of calls per sync when --sync-mode=batch")
     parser.add_argument("--out", default=None)
     parser.add_argument("--state", default=None)
     parser.add_argument("--run-id", default=None, help="optional run identifier for dashboard ingestion")
@@ -978,6 +1075,7 @@ def main():
             "--jittor-root", str(Path(args.jittor_root).expanduser().resolve()),
             "--device", args.device, "--dtype", args.dtype, "--scale", args.scale,
             "--warmup", str(args.warmup), "--repeats", str(args.repeats),
+            "--sync-mode", args.sync_mode, "--batch-calls", str(args.batch_calls),
         ]
         if args.domains:
             cmd += ["--domains", args.domains]
@@ -985,8 +1083,12 @@ def main():
             cmd += ["--ops", args.ops]
         print(f"Running {runtime} OpInfo sweep ({len(inventory)} ops, scale={args.scale})...",
               flush=True)
-        proc = subprocess.run(cmd, env=_worker_env(runtime, args, state_dir),
+        wenv = _worker_env(runtime, args, state_dir)
+        proc = subprocess.run(cmd, env=wenv,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        if runtime == "jittor" and proc.returncode == 3 and "jit_utils was rebuilt" in (proc.stdout or ""):
+            proc = subprocess.run(cmd, env=wenv,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         (out_dir / f"{runtime}.log").write_text(proc.stdout, encoding="utf-8")
         if proc.returncode != 0 or not w_out.is_file():
             raise SystemExit(f"{runtime} worker failed (rc={proc.returncode}); see {out_dir / (runtime + '.log')}")
@@ -1075,6 +1177,11 @@ def main():
         "dtype": args.dtype,
         "scale": args.scale,
         "execution_mode": args.execution_mode,
+        "sync_mode": args.sync_mode,
+        "batch_calls": args.batch_calls if args.sync_mode == "batch" else 1,
+        "protocol": f"opinfo-{args.sync_mode}-w{args.warmup}-r{args.repeats}",
+        "cann_version": worker_envs.get("jittor", {}).get("cann_version") or worker_envs.get("torch", {}).get("cann_version"),
+        "torch_npu_version": worker_envs.get("torch", {}).get("torch_npu_version"),
         "finished_at": time.time(),
         "sha": sha,
         "dirty": dirty,

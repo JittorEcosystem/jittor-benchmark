@@ -1,3 +1,11 @@
+export function effectiveComparison(row) {
+  if (!row) return null;
+  if (row.official) return row.official;
+  const proto = row.run?.protocol ?? row.protocol ?? "";
+  if (proto.startsWith("paired-") && row.paired) return row.paired;
+  return null;
+}
+
 export function summarize(rows) {
   const presets = new Map();
   for (const row of rows) {
@@ -8,7 +16,7 @@ export function summarize(rows) {
   let slower = 0;
   let logSum = 0;
   for (const row of presets.values()) {
-    const comparison = row.official;
+    const comparison = effectiveComparison(row);
     if (!comparison) continue;
     if (comparison.speedup > 1) faster++;
     else slower++;
@@ -72,7 +80,7 @@ export function isTorchOomJittorOk(row) {
 }
 
 export function resultState(row) {
-  if (row.official) return "complete";
+  if (effectiveComparison(row)) return "complete";
   if (isTorchOomJittorOk(row)) return "torch-oom";
   const { eager, compiled, jittor } = row.modes;
   if (row.parity === false || row.compiled_parity === false ||

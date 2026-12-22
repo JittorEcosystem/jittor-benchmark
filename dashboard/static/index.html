@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <title>Jittor CUDA 性能看板</title>
+  <title>Jittor 多平台性能看板</title>
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
 </head>
@@ -13,6 +13,10 @@
     <header class="top">
       <div class="brand"><span class="mark" aria-hidden="true">J</span> Jittor Benchmarks</div>
       <div class="top-actions">
+        <label class="platform-picker" title="切换硬件平台（CUDA / Ascend NPU 严格隔离）">
+          <span>平台</span>
+          <select id="platform"><option value="cuda">NVIDIA CUDA</option></select>
+        </label>
         <label class="weight-toggle" title="开启后显示模型优先级权重设置并按权重排序">
           <input id="toggle-weights" type="checkbox">
           <span class="toggle-track" aria-hidden="true"></span>
@@ -24,8 +28,8 @@
     </header>
     <main>
       <div class="heading">
-        <h1>CUDA 模型性能</h1>
-        <p>正式统计只纳入三路校验通过并有 GPU 独占证明的结果。历史原始耗时可在表中查看。</p>
+        <h1 id="platform-heading">CUDA 模型性能</h1>
+        <p id="platform-subtitle">正式统计只纳入三路校验通过并有 GPU 独占证明的结果。历史原始耗时可在表中查看。</p>
         <p id="env-versions" class="sub">基准环境：PyTorch 2.11.0+cu128 · Jittor 2.0.2 (CUDA 12.8)</p>
       </div>
       <section class="metrics" id="metrics" aria-label="运行概况">

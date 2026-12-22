@@ -40,19 +40,40 @@ class DashboardHandler(BaseHTTPRequestHandler):
         payload = json.dumps(document, ensure_ascii=False, allow_nan=False).encode("utf-8")
         self.send_content(payload, "application/json; charset=utf-8", status)
 
-    def results(self, *, include_commits=False):
+    def results(self, *, include_commits=False, platform=None, protocol=None):
         with db.connect(self.server.db_path) as conn:
-            catalog, runs = db.get_catalog(conn), db.get_runs(conn)
+            catalog, all_runs = db.get_catalog(conn), db.get_runs(conn)
+            opinfo_runs = db.get_opinfo_runs(conn, include_summary=False)
             baseline, weights = db.get_meta(conn, "baseline_progress"), db.get_weights(conn)
             commits = db.get_commits(conn) if include_commits else []
         if self.server.state_dirs:
-            overlay = live.snapshot(self.server.state_dirs, catalog, (run["id"] for run in runs))
-            runs = live.merge_runs(runs, overlay["runs"])
+            overlay = live.snapshot(self.server.state_dirs, catalog, (run["id"] for run in all_runs))
+            all_runs = live.merge_runs(all_runs, overlay["runs"])
             baseline = overlay["baseline_progress"] or baseline
             if include_commits:
-                commits = db.commit_records(db.observed_spans(runs), commits)
-        data = {"catalog": catalog, "runs": runs, "baseline_progress": baseline,
-                "priorities": priority_schedule(catalog, runs, weights)}
+                commits = db.commit_records(db.observed_spans(all_runs), commits)
+        platforms = db.available_platforms(all_runs, opinfo_runs)
+        if platform == "all":
+            active_platform = "all"
+            runs = db.filter_runs(all_runs, protocol=protocol)
+        else:
+            default_plat = next((item["id"] for item in platforms if item["id"] == "cuda"),
+                                platforms[0]["id"] if platforms else "cuda")
+            active_platform = platform or default_plat
+            runs = db.filter_runs(all_runs, platform=active_platform, protocol=protocol)
+        if include_commits and active_platform != "all":
+            observed_shas = {case.get("sha") for run in runs for case in run.get("cases", []) if case.get("sha")}
+            commits = [c for c in commits if c.get("sha") in observed_shas]
+        if active_platform != "cuda":
+            baseline = None
+        data = {
+            "catalog": catalog,
+            "runs": runs,
+            "platforms": platforms,
+            "active_platform": active_platform,
+            "baseline_progress": baseline,
+            "priorities": priority_schedule(catalog, runs, weights),
+        }
         return data, commits
 
     def do_GET(self):
@@ -61,36 +82,48 @@ class DashboardHandler(BaseHTTPRequestHandler):
             name, content_type = PAGES[url.path]
             self.send_content((SITE / name).read_bytes(), content_type)
             return
+        query = parse_qs(url.query, keep_blank_values=True)
+        req_platform = (query.get("platform") or [None])[0] or None
+        req_protocol = (query.get("protocol") or [None])[0] or None
         if url.path in {"/api/results", "/api/priorities"}:
-            data, _ = self.results()
+            data, _ = self.results(platform=req_platform, protocol=req_protocol)
             self.send_json(data if url.path == "/api/results" else data["priorities"])
             return
         if url.path == "/api/opinfo":
             with db.connect(self.server.db_path) as conn:
-                runs = db.get_opinfo_runs(conn)
-            self.send_json({"runs": runs})
+                all_runs = db.get_runs(conn)
+                op_runs = db.get_opinfo_runs(conn)
+            platforms = db.available_platforms(all_runs, op_runs)
+            filtered = op_runs if (not req_platform or req_platform == "all") else db.filter_opinfo_runs(
+                op_runs, platform=req_platform, protocol=req_protocol
+            )
+            self.send_json({
+                "runs": filtered,
+                "platforms": platforms,
+                "active_platform": req_platform or "all",
+            })
             return
         if url.path not in {"/api/commits", "/api/history", "/api/compare"}:
             self.send_error(404)
             return
-        query = parse_qs(url.query, keep_blank_values=True)
+        clean_query = {k: v for k, v in query.items() if k not in {"platform", "protocol"}}
         try:
-            data, commits = self.results(include_commits=True)
+            data, commits = self.results(include_commits=True, platform=req_platform, protocol=req_protocol)
             index = history.CommitHistory(data["catalog"], data["runs"], commits)
             if url.path == "/api/commits":
                 response = index.timeline()
             elif url.path == "/api/history":
-                if query.keys() not in ({"case"}, {"model"}) or any(
-                    len(values) != 1 or not values[0] for values in query.values()
+                if clean_query.keys() not in ({"case"}, {"model"}) or any(
+                    len(values) != 1 or not values[0] for values in clean_query.values()
                 ):
                     raise ValueError("Supply exactly one case or model")
-                response = index.history(**{key: values[0] for key, values in query.items()})
+                response = index.history(**{key: values[0] for key, values in clean_query.items()})
             else:
-                if query.keys() != {"base", "head"} or any(
-                    len(values) != 1 or not values[0] for values in query.values()
+                if clean_query.keys() != {"base", "head"} or any(
+                    len(values) != 1 or not values[0] for values in clean_query.values()
                 ):
                     raise ValueError("Supply both base and head commit SHAs")
-                response = index.compare(query["base"][0], query["head"][0])
+                response = index.compare(clean_query["base"][0], clean_query["head"][0])
         except ValueError as error:
             self.send_json({"error": str(error)}, 400)
             return

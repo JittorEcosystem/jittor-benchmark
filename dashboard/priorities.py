@@ -32,6 +32,26 @@ def official_comparison(row):
     return {"baseline": baseline, "baseline_ms": times[baseline], "speedup": speedup}
 
 
+def paired_comparison(row):
+    """Two-way verified comparison for platforms without torch.compile (e.g. Ascend torch_npu)."""
+    if row.get("gpu_exclusive") is not True:
+        return None
+    modes = row.get("modes") or {}
+    if any(modes.get(name, {}).get("status") != "ok" for name in ("eager", "jittor")):
+        return None
+    t_ms = modes["eager"].get("ms")
+    j_ms = modes["jittor"].get("ms")
+    if any(type(value) not in (int, float) or not 0 < value <= sys.float_info.max
+           for value in (t_ms, j_ms)):
+        return None
+    if modes["jittor"].get("comparable") is not True or modes["jittor"].get("parity") is not True:
+        return None
+    speedup = t_ms / j_ms
+    if not math.isfinite(speedup) or speedup <= 0:
+        return None
+    return {"baseline": "eager", "baseline_ms": t_ms, "speedup": speedup}
+
+
 def model_name(preset):
     return preset.get("training_model") or preset["case"]
 

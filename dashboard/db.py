@@ -16,7 +16,7 @@ import tempfile
 import time
 
 from . import live
-from .priorities import priority_schedule, valid_weight
+from .priorities import official_comparison, paired_comparison, priority_schedule, valid_weight
 
 
 DEFAULT_DATA = Path(__file__).resolve().parents[1] / "data"
@@ -27,7 +27,7 @@ DATA_FILES = ("runs.jsonl", "catalog.json", "priorities.json", "commits.json", "
 OPTIONAL_DATA_FILES = ("opinfo_runs.jsonl",)
 TABLES = ("meta", "catalog", "commits", "runs", "case_runs", "mode_metrics", "priorities")
 OPINFO_TABLES = ("opinfo_runs", "opinfo_results")
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -44,7 +44,8 @@ CREATE TABLE IF NOT EXISTS commits (
 CREATE TABLE IF NOT EXISTS runs (
     run_id TEXT PRIMARY KEY, name TEXT NOT NULL, updated REAL NOT NULL, state TEXT,
     finished_cases INTEGER NOT NULL, planned_json TEXT, planned_rounds_json TEXT, current_json TEXT,
-    torch_version TEXT, jittor_version TEXT, jittor_cuda TEXT
+    torch_version TEXT, jittor_version TEXT, jittor_cuda TEXT,
+    platform TEXT, backend TEXT, device_model TEXT, protocol TEXT, suite TEXT
 );
 CREATE TABLE IF NOT EXISTS case_runs (
     run_id TEXT NOT NULL, case_id TEXT NOT NULL, round INTEGER NOT NULL, gpu_exclusive INTEGER NOT NULL,
@@ -72,7 +73,7 @@ CREATE TABLE IF NOT EXISTS opinfo_runs (
     torch_version TEXT, jittor_version TEXT, jittor_cuda TEXT,
     total INTEGER NOT NULL, compared_count INTEGER NOT NULL,
     skipped_count INTEGER NOT NULL, error_count INTEGER NOT NULL,
-    meta_json TEXT NOT NULL
+    meta_json TEXT NOT NULL, platform TEXT, protocol TEXT
 );
 CREATE TABLE IF NOT EXISTS opinfo_results (
     run_id TEXT NOT NULL, op_name TEXT NOT NULL, domain TEXT NOT NULL,
@@ -87,6 +88,8 @@ CREATE INDEX IF NOT EXISTS case_runs_sha_case ON case_runs(sha, case_id);
 CREATE INDEX IF NOT EXISTS runs_updated ON runs(updated DESC);
 CREATE INDEX IF NOT EXISTS opinfo_results_domain ON opinfo_results(run_id, domain);
 CREATE INDEX IF NOT EXISTS opinfo_runs_updated ON opinfo_runs(updated DESC);
+CREATE INDEX IF NOT EXISTS runs_platform_updated ON runs(platform, updated DESC);
+CREATE INDEX IF NOT EXISTS opinfo_runs_platform_updated ON opinfo_runs(platform, updated DESC);
 """
 
 CASE_FIELDS = ("gpu_exclusive", "workload_mode", "ranks", "statistic", "baseline", "baseline_ms",
@@ -183,6 +186,125 @@ def get_weights(conn):
     return dict(conn.execute("SELECT model, weight FROM priorities ORDER BY model"))
 
 
+
+PLATFORM_LABELS = {
+    "cuda": "NVIDIA CUDA",
+    "ascend-910b3": "Ascend 910B3 (ACL)",
+    "ascend-910b": "Ascend 910B (ACL)",
+    "ascend-npu": "Ascend NPU (ACL)",
+    "rocm": "ROCm / HIP",
+    "cpu": "CPU",
+}
+
+
+def normalize_platform_id(*, platform=None, device=None, gpu=None, backend=None):
+    if platform:
+        return str(platform).strip().lower()
+    gpu_low = (gpu or "").lower()
+    dev_low = (device or "").lower()
+    back_low = (backend or "").lower()
+    if dev_low == "npu" or back_low == "acl" or "ascend" in gpu_low or "910b" in gpu_low:
+        if "910b3" in gpu_low:
+            return "ascend-910b3"
+        if "910b" in gpu_low:
+            return "ascend-910b"
+        return "ascend-npu"
+    if dev_low == "rocm" or back_low == "rocm" or "k100" in gpu_low or "hygon" in gpu_low:
+        return "rocm"
+    if dev_low == "cpu" or back_low == "cpu":
+        return "cpu"
+    return "cuda"
+
+
+def infer_run_metadata(run):
+    first_gpu = run.get("device_model")
+    if not first_gpu:
+        for case in run.get("cases") or []:
+            for metric in (case.get("modes") or {}).values():
+                if metric and metric.get("gpu"):
+                    first_gpu = metric["gpu"]
+                    break
+            if first_gpu:
+                break
+    platform = normalize_platform_id(
+        platform=run.get("platform"),
+        device=run.get("device"),
+        gpu=first_gpu,
+        backend=run.get("backend"),
+    )
+    backend = run.get("backend") or ("acl" if platform.startswith("ascend") else ("rocm" if platform == "rocm" else ("cpu" if platform == "cpu" else "cuda")))
+    protocol = run.get("protocol") or ("paired-eager" if platform.startswith("ascend") else "official-three-way")
+    suite = run.get("suite") or "preset"
+    device_model = first_gpu or PLATFORM_LABELS.get(platform, platform)
+    return platform, backend, device_model, protocol, suite
+
+
+def filter_runs(runs, *, platform=None, protocol=None, suite=None):
+    out = []
+    for run in runs:
+        r_plat, _, _, r_proto, r_suite = infer_run_metadata(run)
+        if platform and r_plat != platform:
+            continue
+        if protocol and r_proto != protocol:
+            continue
+        if suite and r_suite != suite:
+            continue
+        out.append(run)
+    return out
+
+
+def filter_opinfo_runs(opinfo_runs, *, platform=None, protocol=None):
+    out = []
+    for run in opinfo_runs:
+        r_plat = normalize_platform_id(
+            platform=run.get("platform"),
+            device=run.get("device"),
+            gpu=run.get("gpu"),
+        )
+        r_proto = run.get("protocol") or (run.get("meta") or {}).get("protocol") or "opinfo-legacy"
+        if platform and r_plat != platform:
+            continue
+        if protocol and r_proto != protocol:
+            continue
+        out.append(run)
+    return out
+
+
+def available_platforms(runs, opinfo_runs=()):
+    info = {}
+    for run in runs:
+        plat, backend, dev_model, _, _ = infer_run_metadata(run)
+        rec = info.setdefault(plat, {
+            "id": plat,
+            "label": PLATFORM_LABELS.get(plat, dev_model or plat),
+            "backend": backend,
+            "device_model": dev_model,
+            "run_count": 0,
+            "opinfo_count": 0,
+        })
+        rec["run_count"] += 1
+        if dev_model and (not rec["device_model"] or rec["device_model"] == rec["label"]):
+            rec["device_model"] = dev_model
+    for run in opinfo_runs:
+        plat = normalize_platform_id(
+            platform=run.get("platform"),
+            device=run.get("device"),
+            gpu=run.get("gpu"),
+        )
+        backend = "acl" if plat.startswith("ascend") else ("cuda" if plat == "cuda" else plat)
+        rec = info.setdefault(plat, {
+            "id": plat,
+            "label": PLATFORM_LABELS.get(plat, run.get("gpu") or plat),
+            "backend": backend,
+            "device_model": run.get("gpu") or PLATFORM_LABELS.get(plat, plat),
+            "run_count": 0,
+            "opinfo_count": 0,
+        })
+        rec["opinfo_count"] += 1
+    order = lambda item: (0 if item["id"] == "cuda" else (1 if item["id"].startswith("ascend") else 2), item["id"])
+    return sorted(info.values(), key=order)
+
+
 def store_runs(conn, runs):
     case_cols = CASE_FIELDS + tuple("jittor_cuda" if name == "jittor_cuda_version" else name
                                    for name in OPTIONAL_CASE_FIELDS)
@@ -195,18 +317,22 @@ def store_runs(conn, runs):
         run_id = run["id"]
         versions = run["versions"]
         # Keep newer snapshots and replace all case rows for accepted updates.
+        platform, backend, device_model, protocol, suite = infer_run_metadata(run)
         conn.execute("""
-            INSERT INTO runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(run_id) DO UPDATE SET
                 name = excluded.name, updated = excluded.updated, state = excluded.state,
                 finished_cases = excluded.finished_cases, planned_json = excluded.planned_json,
                 planned_rounds_json = excluded.planned_rounds_json, current_json = excluded.current_json,
                 torch_version = excluded.torch_version, jittor_version = excluded.jittor_version,
-                jittor_cuda = excluded.jittor_cuda
+                jittor_cuda = excluded.jittor_cuda, platform = excluded.platform,
+                backend = excluded.backend, device_model = excluded.device_model,
+                protocol = excluded.protocol, suite = excluded.suite
             WHERE excluded.updated >= runs.updated
             """, (run_id, run["name"], run["updated"], run["state"], run["finished_cases"],
                   json_text(run["planned"]), json_text(run["planned_rounds"]), json_text(run["current"]),
-                  versions["torch"], versions["jittor"], versions["jittor_cuda"]))
+                  versions["torch"], versions["jittor"], versions["jittor_cuda"],
+                  platform, backend, device_model, protocol, suite))
         if not conn.execute("SELECT changes()").fetchone()[0]:
             continue
         conn.execute("DELETE FROM case_runs WHERE run_id = ?", (run_id,))
@@ -242,13 +368,31 @@ def get_runs(conn):
             **optional, "modes": modes[key], "spec": json.loads(row["spec_json"]),
             "official": json.loads(row["official_json"]),
         })
-    return [{
-        "id": row["run_id"], "name": row["name"], "updated": row["updated"], "cases": cases[row["run_id"]],
-        "state": row["state"], "current": json.loads(row["current_json"]),
-        "planned_rounds": json.loads(row["planned_rounds_json"]), "planned": json.loads(row["planned_json"]),
-        "finished_cases": row["finished_cases"],
-        "versions": {"torch": row["torch_version"], "jittor": row["jittor_version"], "jittor_cuda": row["jittor_cuda"]},
-    } for row in conn.execute("SELECT * FROM runs ORDER BY updated DESC, run_id")]
+    output = []
+    for row in conn.execute("SELECT * FROM runs ORDER BY updated DESC, run_id"):
+        run_dict = {
+            "id": row["run_id"], "name": row["name"], "updated": row["updated"], "cases": cases[row["run_id"]],
+            "state": row["state"], "current": json.loads(row["current_json"]),
+            "planned_rounds": json.loads(row["planned_rounds_json"]), "planned": json.loads(row["planned_json"]),
+            "finished_cases": row["finished_cases"],
+            "versions": {"torch": row["torch_version"], "jittor": row["jittor_version"], "jittor_cuda": row["jittor_cuda"]},
+            "platform": row["platform"] if "platform" in row.keys() and row["platform"] else None,
+            "backend": row["backend"] if "backend" in row.keys() and row["backend"] else None,
+            "device_model": row["device_model"] if "device_model" in row.keys() and row["device_model"] else None,
+            "protocol": row["protocol"] if "protocol" in row.keys() and row["protocol"] else None,
+            "suite": row["suite"] if "suite" in row.keys() and row["suite"] else None,
+        }
+        plat, back, dev_model, proto, suite = infer_run_metadata(run_dict)
+        run_dict["platform"] = plat
+        run_dict["backend"] = back
+        run_dict["device_model"] = dev_model
+        run_dict["protocol"] = proto
+        run_dict["suite"] = suite
+        if proto.startswith("paired-"):
+            for c in run_dict["cases"]:
+                c["paired"] = paired_comparison(c)
+        output.append(run_dict)
+    return output
 
 
 def get_commits(conn):
@@ -368,6 +512,10 @@ def normalize_opinfo_document(document, *, run_id=None, name=None):
     resolved_name = name or meta.get("name") or f"OpInfo ({device} · {dtype} · {scale})"
     exclusivity = meta.get("gpu_exclusivity")
     gpu_exclusive = bool(isinstance(exclusivity, dict) and exclusivity.get("verified") is True)
+    if isinstance(exclusivity, dict) and isinstance(exclusivity.get("npus"), list) and exclusivity["npus"]:
+        npu_name = exclusivity["npus"][0].get("name")
+        if npu_name and (not meta.get("gpu") or meta.get("gpu") == "Ascend NPU"):
+            meta["gpu"] = npu_name
 
     results = []
     seen = set()
@@ -462,8 +610,14 @@ def store_opinfo_runs(conn, opinfo_runs):
     for raw in sorted(opinfo_runs, key=lambda item: item["id"]):
         run = normalize_opinfo_document(raw)
         versions = run.get("versions") or {}
+        op_platform = normalize_platform_id(
+            platform=run.get("platform"),
+            device=run.get("device"),
+            gpu=run.get("gpu"),
+        )
+        op_protocol = run.get("protocol") or (run.get("meta") or {}).get("protocol") or "opinfo-legacy"
         conn.execute("""
-            INSERT INTO opinfo_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO opinfo_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(run_id) DO UPDATE SET
                 name = excluded.name, updated = excluded.updated, sha = excluded.sha,
                 dirty = excluded.dirty, device = excluded.device, dtype = excluded.dtype,
@@ -472,7 +626,8 @@ def store_opinfo_runs(conn, opinfo_runs):
                 torch_version = excluded.torch_version, jittor_version = excluded.jittor_version,
                 jittor_cuda = excluded.jittor_cuda, total = excluded.total,
                 compared_count = excluded.compared_count, skipped_count = excluded.skipped_count,
-                error_count = excluded.error_count, meta_json = excluded.meta_json
+                error_count = excluded.error_count, meta_json = excluded.meta_json,
+                platform = excluded.platform, protocol = excluded.protocol
             WHERE excluded.updated >= opinfo_runs.updated
             """, (
             run["id"], run["name"], run["updated"], run.get("sha"),
@@ -481,7 +636,7 @@ def store_opinfo_runs(conn, opinfo_runs):
             run.get("execution_mode") or "eager", run.get("gpu"), int(bool(run.get("gpu_exclusive"))),
             versions.get("torch"), versions.get("jittor"), versions.get("jittor_cuda"),
             run["total"], run["compared_count"], run["skipped_count"], run["error_count"],
-            json_text(run.get("meta") or {}),
+            json_text(run.get("meta") or {}), op_platform, op_protocol,
         ))
         if not conn.execute("SELECT changes()").fetchone()[0]:
             continue
@@ -527,6 +682,10 @@ def get_opinfo_runs(conn, *, include_summary=True):
             "sha": row["sha"],
             "dirty": None if row["dirty"] is None else bool(row["dirty"]),
             "device": row["device"],
+            "platform": (row["platform"] if "platform" in row.keys() and row["platform"]
+                         else normalize_platform_id(device=row["device"], gpu=row["gpu"])),
+            "protocol": (row["protocol"] if "protocol" in row.keys() and row["protocol"]
+                         else (json.loads(row["meta_json"]).get("protocol") or "opinfo-legacy")),
             "dtype": row["dtype"],
             "scale": row["scale"],
             "execution_mode": row["execution_mode"],
@@ -681,6 +840,159 @@ def ingest(path, data_dir, labs, *, weights_file=None, jittor_root=None):
                        baseline=incoming["baseline_progress"], weights=weights, jittor_root=jittor_root)
 
 
+
+def _normalize_torch_compat_run(document, *, evidence=None, run_id=None, name=None,
+                                platform=None, protocol="paired-eager", suite="preset", catalog=None):
+    """Convert benchmarks/torch_compat/run.py results.json into a dashboard run dict."""
+    meta = document.get("meta") or {}
+    rows = document.get("results") or []
+    by_workload = defaultdict(dict)
+    for rec in rows:
+        wl = rec.get("workload")
+        rt = rec.get("runtime")
+        if wl and rt:
+            by_workload[wl][rt] = rec
+
+    cat_by_case = {item["case"]: item for item in (catalog or [])}
+    gpu_name = meta.get("gpu") or ""
+    if evidence and isinstance(evidence.get("npus"), list) and evidence["npus"]:
+        gpu_name = evidence["npus"][0].get("name") or gpu_name
+    device = meta.get("device") or ("npu" if (evidence and evidence.get("device_type") == "npu") else "cuda")
+    resolved_platform = normalize_platform_id(platform=platform, device=device, gpu=gpu_name)
+    backend = "acl" if resolved_platform.startswith("ascend") else ("cuda" if resolved_platform == "cuda" else resolved_platform)
+    exclusive = bool(evidence and evidence.get("exclusive") is True)
+    finished = meta.get("finished_at") or time.time()
+    sha = meta.get("commit") or (evidence or {}).get("jittor_sha")
+    dirty = bool(meta.get("dirty")) if meta.get("dirty") is not None else False
+    torch_ver = None
+    jittor_ver = None
+    for pair in by_workload.values():
+        if not torch_ver and pair.get("torch"):
+            torch_ver = pair["torch"].get("torch_version")
+        if not jittor_ver and pair.get("jittor"):
+            jittor_ver = pair["jittor"].get("jittor_version")
+
+    resolved_id = run_id or f"{resolved_platform}-{protocol}-{int(finished)}"
+    resolved_name = name or f"{PLATFORM_LABELS.get(resolved_platform, resolved_platform)} ({protocol})"
+
+    cases = []
+    for wl, pair in by_workload.items():
+        tr = pair.get("torch")
+        jr = pair.get("jittor")
+        cat = cat_by_case.get(wl, {})
+        modes = {}
+        if tr:
+            t_ok = tr.get("status") == "ok"
+            modes["eager"] = {
+                "status": tr.get("status") or "failed",
+                "ms": tr.get("median_ms") if t_ok else None,
+                "execution": tr.get("compile_mode") or "eager",
+                "error": tr.get("error"),
+                "gpu": gpu_name or None,
+                "graphs": None,
+                "peak_vram_gb": (tr["peak_memory_bytes"] / (1024 ** 3)) if tr.get("peak_memory_bytes") else None,
+                "compile_warmup_s": (tr["first_ms"] / 1000.0) if tr.get("first_ms") else None,
+                "setup_s": None,
+                "comparable": t_ok,
+                "parity": t_ok,
+                "parity_details": None,
+            }
+        if jr:
+            j_ok = jr.get("status") == "ok"
+            fallbacks = jr.get("cpu_fallbacks") or 0
+            parity_ok = j_ok and fallbacks == 0
+            # Basic numerical check when both values are finite scalars
+            tv = tr.get("value") if tr else None
+            jv = jr.get("value")
+            parity_details = {"cpu_fallbacks": fallbacks, "torch_val": tv, "jittor_val": jv}
+            if parity_ok and tv is not None and jv is not None:
+                if not (math.isfinite(tv) and math.isfinite(jv)):
+                    parity_ok = False
+                else:
+                    rel = abs(tv - jv) / max(1.0, abs(tv))
+                    parity_details["rel_diff"] = rel
+                    if rel > 0.1:
+                        parity_ok = False
+            modes["jittor"] = {
+                "status": jr.get("status") or "failed",
+                "ms": jr.get("median_ms") if j_ok else None,
+                "execution": "acl-graph" if "graph" in protocol else "eager",
+                "error": jr.get("error"),
+                "gpu": gpu_name or None,
+                "graphs": None,
+                "peak_vram_gb": (jr["peak_memory_bytes"] / (1024 ** 3)) if jr.get("peak_memory_bytes") else None,
+                "compile_warmup_s": (jr["first_ms"] / 1000.0) if jr.get("first_ms") else None,
+                "setup_s": None,
+                "comparable": j_ok and fallbacks == 0,
+                "parity": parity_ok,
+                "parity_details": parity_details,
+            }
+        t_ms = modes.get("eager", {}).get("ms")
+        j_ms = modes.get("jittor", {}).get("ms")
+        ratio = (j_ms / t_ms) if (t_ms and j_ms and t_ms > 0) else None
+        row = {
+            "case": wl,
+            "round": 1,
+            "gpu_exclusive": exclusive,
+            "workload_mode": cat.get("workload_mode") or ("train" if "train" in wl else "infer"),
+            "ranks": cat.get("ranks") or 1,
+            "statistic": "median",
+            "baseline": "eager" if t_ms else None,
+            "baseline_ms": t_ms,
+            "ratio": ratio,
+            "parity": modes.get("jittor", {}).get("parity"),
+            "compiled_parity": None,
+            "jittor_selected_mode": "jittor_compiled" if "graph" in protocol else "jittor_eager",
+            "strategy": None,
+            "finished_at": float(finished),
+            "sha": sha,
+            "dirty": dirty,
+            "torch_version": torch_ver,
+            "jittor_version": jittor_ver,
+            "modes": modes,
+            "spec": cat.get("spec") or {"dtype": (jr or tr or {}).get("dtype")},
+            "official": None,
+        }
+        row["official"] = official_comparison(row)
+        row["paired"] = paired_comparison(row)
+        cases.append(row)
+
+    return {
+        "id": resolved_id,
+        "name": resolved_name,
+        "updated": float(finished),
+        "state": "finished",
+        "finished_cases": len(cases),
+        "planned": [c["case"] for c in cases],
+        "planned_rounds": {c["case"]: 1 for c in cases},
+        "current": None,
+        "versions": {
+            "torch": torch_ver,
+            "jittor": jittor_ver,
+            "jittor_cuda": (evidence or {}).get("cann_version"),
+        },
+        "platform": resolved_platform,
+        "backend": backend,
+        "device_model": gpu_name or PLATFORM_LABELS.get(resolved_platform, resolved_platform),
+        "protocol": protocol,
+        "suite": suite,
+        "cases": cases,
+    }
+
+
+def ingest_torch_compat_file(path, data_dir, results_file, *, evidence_file=None,
+                             run_id=None, name=None, platform=None, protocol="paired-eager",
+                             suite="preset", jittor_root=None):
+    document = read_file(results_file)
+    evidence = read_file(evidence_file) if evidence_file and Path(evidence_file).is_file() else None
+    catalog = load_catalog(path, data_dir)
+    run = _normalize_torch_compat_run(
+        document, evidence=evidence, run_id=run_id, name=name,
+        platform=platform, protocol=protocol, suite=suite, catalog=catalog,
+    )
+    return ingest_runs(path, data_dir, [run], catalog=catalog, jittor_root=jittor_root)
+
+
 def rebuild(path, data_dir):
     with write_lock(data_dir):
         catalog = read_file(data_dir / "catalog.json")
@@ -742,7 +1054,7 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
-    for name in ("ingest", "ingest-opinfo", "rebuild", "export", "summary", "commits", "compare"):
+    for name in ("ingest", "ingest-opinfo", "ingest-torch-compat", "rebuild", "export", "summary", "commits", "compare"):
         action = subparsers.add_parser(name)
         action.add_argument("--db", type=Path, help="database path (defaults to benchmark.db in --data-dir)")
         action.add_argument("--data-dir", type=Path, default=DEFAULT_DATA)
@@ -754,6 +1066,15 @@ def main():
             action.add_argument("--file", type=Path, required=True, help="opinfo_results.json path")
             action.add_argument("--run-id", help="override OpInfo run ID")
             action.add_argument("--name", help="override display name")
+            action.add_argument("--jittor-root", type=Path, default=os.environ.get("JITTOR_ROOT"))
+        if name == "ingest-torch-compat":
+            action.add_argument("--file", type=Path, required=True, help="torch_compat results.json path")
+            action.add_argument("--evidence", type=Path, help="optional npu/gpu evidence JSON path")
+            action.add_argument("--run-id", help="override run ID")
+            action.add_argument("--name", help="override display name")
+            action.add_argument("--platform", help="platform ID (e.g. ascend-910b3)")
+            action.add_argument("--protocol", default="paired-eager", help="measurement protocol")
+            action.add_argument("--suite", default="preset", help="workload suite")
             action.add_argument("--jittor-root", type=Path, default=os.environ.get("JITTOR_ROOT"))
         if name == "compare":
             action.add_argument("--base", required=True)
@@ -770,6 +1091,13 @@ def main():
                 run_id=args.run_id, name=args.name, jittor_root=args.jittor_root,
             )
             print(f"Ingested {count} OpInfo sweep(s) into {path}")
+        elif args.command == "ingest-torch-compat":
+            count = ingest_torch_compat_file(
+                path, args.data_dir, args.file, evidence_file=args.evidence,
+                run_id=args.run_id, name=args.name, platform=args.platform,
+                protocol=args.protocol, suite=args.suite, jittor_root=args.jittor_root,
+            )
+            print(f"Ingested {count} torch-compat run(s) into {path}")
         elif args.command == "rebuild":
             count = rebuild(path, args.data_dir)
             print(f"Rebuilt {path} from {count} runs")

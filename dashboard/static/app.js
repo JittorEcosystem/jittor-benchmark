@@ -43,7 +43,8 @@ function saveWeightsEnabled(enabled) {
   }
 }
 
-let data = { catalog: [], runs: [] };
+let data = { catalog: [], runs: [], platforms: [] };
+let activePlatform = new URLSearchParams(location.search).get("platform") || "";
 let sort = 0;
 let requesting = false;
 let writes = Promise.resolve();
@@ -341,7 +342,7 @@ function speedupSpan(speedup) {
 }
 
 function speedupLabel(row) {
-  return speedupSpan(row.official?.speedup);
+  return speedupSpan(effectiveComparison(row)?.speedup);
 }
 
 function renderInferenceRow(row) {
@@ -369,7 +370,7 @@ function renderInferenceRow(row) {
   }
   const eager = modeCell(row.modes.eager);
   const compiled = modeCell(row.modes.compiled);
-  const comparison = row.official;
+  const comparison = effectiveComparison(row);
   if (comparison?.baseline === "eager") eager.append(textElement("span", "PyTorch 最快基准", "sub"));
   if (comparison?.baseline === "compiled") compiled.append(textElement("span", "PyTorch 最快基准", "sub"));
   const ratio = document.createElement("td");
@@ -409,7 +410,7 @@ function trainingCells(row, selectedRun, singleRow = null) {
   const eager = modeCell(row.modes.eager, training);
   eager.classList.add("rank-start");
   const compiled = modeCell(row.modes.compiled, training);
-  const baseline = row.official?.baseline;
+  const baseline = effectiveComparison(row)?.baseline;
   if (baseline === "eager") eager.append(textElement("span", "基准", "sub"));
   if (baseline === "compiled") compiled.append(textElement("span", "基准", "sub"));
   const summary = document.createElement("td");
@@ -549,19 +550,19 @@ function render() {
     const selectedRun = data.runs.some((run) => run.id === controls.run.value);
     const pairs = trainingPairs(all, selectedRun).filter((pair) => Object.values(pair.cases).some(matches));
     rows = sortRows(pairs, (pair) => {
-      const speedups = Object.values(pair.cases).map((row) => row.official?.speedup)
+      const speedups = Object.values(pair.cases).map((row) => effectiveComparison(row)?.speedup)
         .filter((speedup) => speedup != null);
       return speedups.length ? Math.min(...speedups) : null;
     }, (pair) => pair.model);
     byId("training-rows").replaceChildren(...rows.map((pair) => renderTrainingRow(pair, selectedRun)));
     byId("visible-rows").textContent = `${rows.length} 个训练配置 · ms/步`;
   } else if (activeTab === "operators") {
-    rows = sortRows(all.filter(matches), (row) => row.official?.speedup, (row) => row.case);
+    rows = sortRows(all.filter(matches), (row) => effectiveComparison(row)?.speedup, (row) => row.case);
     byId("operators-rows").replaceChildren(...rows.map(renderInferenceRow));
     byId("operators-table-wrap").hidden = rows.length === 0;
     byId("visible-rows").textContent = `${rows.length} 项核心算子 / 运行时微基准 · ms/次`;
   } else {
-    rows = sortRows(all.filter(matches), (row) => row.official?.speedup, (row) => row.case);
+    rows = sortRows(all.filter(matches), (row) => effectiveComparison(row)?.speedup, (row) => row.case);
     byId("inference-rows").replaceChildren(...rows.map(renderInferenceRow));
     byId("visible-rows").textContent = `${rows.length} 项推理 · ms/次`;
   }
@@ -611,7 +612,8 @@ async function refresh() {
   const label = connection.querySelector("span");
   try {
     const startedAt = weightVersion;
-    const response = await fetch("/api/results", { cache: "no-store" });
+    const platQs = activePlatform ? `?platform=${encodeURIComponent(activePlatform)}` : "";
+    const response = await fetch(`/api/results${platQs}`, { cache: "no-store" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const snapshot = await response.json();
     if (pendingWrites || weightVersion !== startedAt) snapshot.priorities = data.priorities;
@@ -619,6 +621,27 @@ async function refresh() {
       snapshot.runs[0]?.updated !== data.runs[0]?.updated;
     if (JSON.stringify(snapshot.catalog) !== JSON.stringify(data.catalog)) commitHistory.setCatalog(snapshot.catalog);
     data = snapshot;
+    if (snapshot.active_platform) activePlatform = snapshot.active_platform;
+    commitHistory.setPlatform(activePlatform);
+    operatorsView.setPlatform(activePlatform);
+    const platSelect = byId("platform");
+    if (platSelect && Array.isArray(snapshot.platforms) && snapshot.platforms.length) {
+      const opts = snapshot.platforms.map((p) => new Option(
+        `${p.label} (${p.run_count} 批次 · ${p.opinfo_count} OpInfo)`,
+        p.id,
+      ));
+      platSelect.replaceChildren(...opts);
+      platSelect.value = activePlatform;
+    }
+    const heading = byId("platform-heading");
+    const subtitle = byId("platform-subtitle");
+    if (heading && subtitle) {
+      const isAscend = activePlatform.startsWith("ascend");
+      heading.textContent = isAscend ? `${activePlatform.toUpperCase()} 模型性能` : "CUDA 模型性能";
+      subtitle.textContent = isAscend
+        ? "昇腾平台独立统计（严格与 CUDA 隔离），纳入通过 NPU 独占证明与零 fallback 校验的双框架对照结果。"
+        : "正式统计只纳入三路校验通过并有 GPU 独占证明的结果。历史原始耗时可在表中查看。";
+    }
     renderPriority();
     const runs = data.runs.map((run) => [
       run.id, `${run.name} · ${dateFormat.format(new Date(run.updated * 1000))}`,
@@ -640,6 +663,15 @@ async function refresh() {
   }
 }
 
+const platformControl = byId("platform");
+if (platformControl) {
+  platformControl.addEventListener("change", () => {
+    activePlatform = platformControl.value;
+    commitHistory.setPlatform(activePlatform);
+    operatorsView.setPlatform(activePlatform);
+    refresh();
+  });
+}
 for (const control of Object.values(controls)) {
   control.addEventListener(control.type === "search" ? "input" : "change", () => {
     if (control === controls.run) fillGroupOptions();
