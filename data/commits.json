@@ -675,12 +675,30 @@
     "subject": "Merge pull request #18492 from LDYang694/fix/sol-round8-correctness-bugs"
   },
   {
-    "author_date": null,
-    "committed_at": 1796632841.0353992,
+    "author_date": 1796614469.0,
+    "committed_at": 1796614469.0,
     "first_seen": 1796632841.0353992,
     "last_seen": 1796632841.2193956,
     "sha": "80beaa11efbf0db80d17a45ba8fcb04a8d59fc2f",
     "short_sha": "80beaa11e",
-    "subject": null
+    "subject": "Merge pull request #18377 from yzhouli/codex/verl-ascend-rng-20261202"
+  },
+  {
+    "author_date": 1797917002.0,
+    "committed_at": 1797917002.0,
+    "first_seen": 1797934249.992884,
+    "last_seen": 1797936367.0,
+    "sha": "d4582f6e7c7ad7f0ffa0e14b1baf198c63952f80",
+    "short_sha": "d4582f6e7",
+    "subject": "Merge pull request #18627 from uyzhang/feat/decouple-storage-view-phase3"
+  },
+  {
+    "author_date": 1797937404.0,
+    "committed_at": 1797937653.0,
+    "first_seen": 1797938112.4815824,
+    "last_seen": 1797941484.0,
+    "sha": "f71d0749615a875585c691677471da77df9a2553",
+    "short_sha": "f71d07496",
+    "subject": "perf(acl): add direct ACL C++ eager launchers and eliminate Python/Function dispatch overhead"
   }
 ]

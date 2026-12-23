@@ -71,7 +71,7 @@ export function initOperators() {
   const tableWrap = byId("opinfo-table-wrap");
 
   if (!runSelect || !tbody) {
-    return { refresh: async () => {} };
+    return { refresh: async () => {}, setPlatform() {} };
   }
 
   const dateFormat = new Intl.DateTimeFormat("zh-CN", {
@@ -81,6 +81,7 @@ export function initOperators() {
 
   let runs = [];
   let loading = false;
+  let platformFilter = "";
 
   function activeRun() {
     return runs.find((run) => run.id === runSelect.value) ?? runs[0] ?? null;
@@ -234,13 +235,17 @@ export function initOperators() {
     }));
   }
 
+  let opRefreshSeq = 0;
   async function refresh() {
-    if (loading) return;
+    const seq = ++opRefreshSeq;
+    const reqPlatform = platformFilter;
     loading = true;
     try {
-      const response = await fetch("/api/opinfo", { cache: "no-store" });
+      const qs = reqPlatform ? `?platform=${encodeURIComponent(reqPlatform)}` : "";
+      const response = await fetch(`/api/opinfo${qs}`, { cache: "no-store" });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const payload = await response.json();
+      if (seq !== opRefreshSeq) return;
       runs = payload.runs ?? [];
       renderRunOptions();
       renderDomainOptions(activeRun());
@@ -261,5 +266,5 @@ export function initOperators() {
   }
   searchInput.addEventListener("input", render);
 
-  return { refresh };
+  return { refresh, setPlatform(p) { platformFilter = p || ""; } };
 }
