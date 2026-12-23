@@ -1,4 +1,4 @@
-import { latestCaseRows, resultState as stateOf, scalingEfficiency, sortResultRows, summarize } from "./results.mjs";
+import { effectiveComparison, latestCaseRows, resultState as stateOf, scalingEfficiency, sortResultRows, summarize } from "./results.mjs";
 import { initHistory } from "./history.mjs";
 import { initOperators } from "./operators.mjs";
 
@@ -185,7 +185,7 @@ function saveWeight(model, input) {
       const response = await fetch("/api/priorities", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model, weight }),
+        body: JSON.stringify({ model, weight, platform: activePlatform || undefined }),
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       data.priorities = await response.json();
@@ -541,7 +541,7 @@ function render() {
       .filter(Boolean).join(" ").toLocaleLowerCase();
     const selectedStatus = controls.status.value;
     const statusMatches = !selectedStatus ||
-      (selectedStatus === "slower" ? row.official?.speedup <= 1 : stateOf(row) === selectedStatus);
+      (selectedStatus === "slower" ? effectiveComparison(row)?.speedup <= 1 : stateOf(row) === selectedStatus);
     return (!controls.group.value || row.group === controls.group.value)
       && statusMatches && words.includes(query);
   };
@@ -579,10 +579,13 @@ function render() {
     const selectedRunObj = data.runs.find((run) => run.id === controls.run.value)
       ?? data.runs.find((run) => run.versions?.torch || run.versions?.jittor);
     const v = selectedRunObj?.versions ?? {};
-    const tLabel = v.torch ? `PyTorch ${v.torch}` : "PyTorch 2.11.0+cu128";
+    const isAscend = (activePlatform || "").startsWith("ascend");
+    const tLabel = v.torch
+      ? (isAscend ? `torch_npu / PyTorch ${v.torch}` : `PyTorch ${v.torch}`)
+      : (isAscend ? "torch_npu (未记录)" : "PyTorch 2.11.0+cu128");
     const jLabel = v.jittor
-      ? `Jittor ${v.jittor}${v.jittor_cuda ? ` (CUDA ${v.jittor_cuda})` : ""}`
-      : "Jittor 2.0.2 (CUDA 12.8)";
+      ? `Jittor ${v.jittor}${v.jittor_cuda ? (isAscend ? ` (CANN ${v.jittor_cuda})` : ` (CUDA ${v.jittor_cuda})`) : ""}`
+      : (isAscend ? "Jittor ACL (未记录)" : "Jittor 2.0.2 (CUDA 12.8)");
     envNode.textContent = `框架版本：${tLabel} · ${jLabel}`;
   }
   const current = byId("current");
@@ -605,17 +608,20 @@ function render() {
   current.replaceChildren(...messages);
 }
 
+let refreshSeq = 0;
 async function refresh() {
-  if (requesting) return;
+  const seq = ++refreshSeq;
+  const reqPlatform = activePlatform;
   requesting = true;
   const connection = byId("connection");
   const label = connection.querySelector("span");
   try {
     const startedAt = weightVersion;
-    const platQs = activePlatform ? `?platform=${encodeURIComponent(activePlatform)}` : "";
+    const platQs = reqPlatform ? `?platform=${encodeURIComponent(reqPlatform)}` : "";
     const response = await fetch(`/api/results${platQs}`, { cache: "no-store" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const snapshot = await response.json();
+    if (seq !== refreshSeq) return;
     if (pendingWrites || weightVersion !== startedAt) snapshot.priorities = data.priorities;
     const timelineChanged = snapshot.runs.length !== data.runs.length ||
       snapshot.runs[0]?.updated !== data.runs[0]?.updated;

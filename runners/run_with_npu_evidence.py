@@ -189,8 +189,22 @@ def main(output, program):
     sample(require_idle=True)
     evidence["returncode"] = rc
     evidence["interrupted"] = interrupted
-    evidence["exclusive"] = (not evidence['foreign_processes']) and (not interrupted)
+    evidence["exclusive"] = (
+        rc == 0
+        and len(evidence["samples"]) >= 2
+        and (not evidence['foreign_processes'])
+        and (not interrupted)
+    )
     write_json(evidence_path, evidence)
+    opinfo_json = output.parent / "opinfo_results.json"
+    if opinfo_json.is_file():
+        try:
+            doc = json.loads(opinfo_json.read_text(encoding="utf-8"))
+            if isinstance(doc, dict) and isinstance(doc.get("meta"), dict):
+                doc["meta"]["gpu_exclusivity"] = evidence
+                write_json(opinfo_json, doc)
+        except Exception:
+            pass
     return rc
 
 

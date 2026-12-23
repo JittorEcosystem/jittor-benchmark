@@ -669,7 +669,7 @@ def _detect_npu_info():
     try:
         out = subprocess.check_output(["npu-smi", "info"], text=True, stderr=subprocess.DEVNULL, timeout=10)
         for line in out.splitlines():
-            m = re.match(r"^\|\s*(\d+)\s+(\S+)\s+\|\s*OK", line)
+            m = re.match(r"^\|\s*(\d+)\s+(\S+)\s+\|\s*OK\b", line)
             if m:
                 info["npu_name"] = f"Ascend {m.group(2)}"
                 break
@@ -1118,17 +1118,17 @@ def main():
         ratio = (j_ms / t_ms) if t_ms > 0 else None
         speedup = (t_ms / j_ms) if (t_ms > 0 and j_ms > 0) else None
         tv, jv = tr.get("value"), jr.get("value")
-        agree = True
-        if tv is not None and jv is not None:
-            if math.isnan(tv) and math.isnan(jv):
-                agree = True
-            elif math.isinf(tv) and math.isinf(jv):
-                agree = (tv > 0) == (jv > 0)
-            elif not math.isfinite(tv) or not math.isfinite(jv):
-                agree = False
-            else:
-                rel = abs(tv - jv) / max(1.0, abs(tv))
-                agree = rel <= tol
+        if tv is None or jv is None:
+            agree = None
+        elif math.isnan(tv) or math.isnan(jv):
+            agree = False
+        elif math.isinf(tv) and math.isinf(jv):
+            agree = (tv > 0) == (jv > 0)
+        elif not math.isfinite(tv) or not math.isfinite(jv):
+            agree = False
+        else:
+            rel = abs(tv - jv) / max(1.0, abs(tv))
+            agree = rel <= tol
         compared.append({
             "name": name,
             "domain": entry["domain"],
@@ -1161,7 +1161,7 @@ def main():
     gpu_exclusivity = None
     evidence_path = Path(args.gpu_evidence) if args.gpu_evidence else None
     if evidence_path is None:
-        candidates = sorted(out_dir.glob("*gpu-evidence.json"))
+        candidates = sorted(list(out_dir.glob("*npu-evidence.json")) + list(out_dir.glob("*gpu-evidence.json")))
         if candidates:
             evidence_path = candidates[-1]
     if evidence_path and evidence_path.is_file():
@@ -1179,7 +1179,7 @@ def main():
         "execution_mode": args.execution_mode,
         "sync_mode": args.sync_mode,
         "batch_calls": args.batch_calls if args.sync_mode == "batch" else 1,
-        "protocol": f"opinfo-{args.sync_mode}-w{args.warmup}-r{args.repeats}",
+        "protocol": f"opinfo-{args.sync_mode}" + (f"x{args.batch_calls}" if args.sync_mode == "batch" else "") + f"-w{args.warmup}-r{args.repeats}",
         "cann_version": worker_envs.get("jittor", {}).get("cann_version") or worker_envs.get("torch", {}).get("cann_version"),
         "torch_npu_version": worker_envs.get("torch", {}).get("torch_npu_version"),
         "finished_at": time.time(),

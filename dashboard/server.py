@@ -94,13 +94,18 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 all_runs = db.get_runs(conn)
                 op_runs = db.get_opinfo_runs(conn)
             platforms = db.available_platforms(all_runs, op_runs)
-            filtered = op_runs if (not req_platform or req_platform == "all") else db.filter_opinfo_runs(
-                op_runs, platform=req_platform, protocol=req_protocol
-            )
+            if req_platform == "all":
+                active_platform = "all"
+                filtered = db.filter_opinfo_runs(op_runs, platform=None, protocol=req_protocol)
+            else:
+                default_plat = next((item["id"] for item in platforms if item["id"] == "cuda"),
+                                    platforms[0]["id"] if platforms else "cuda")
+                active_platform = req_platform or default_plat
+                filtered = db.filter_opinfo_runs(op_runs, platform=active_platform, protocol=req_protocol)
             self.send_json({
                 "runs": filtered,
                 "platforms": platforms,
-                "active_platform": req_platform or "all",
+                "active_platform": active_platform,
             })
             return
         if url.path not in {"/api/commits", "/api/history", "/api/compare"}:
@@ -158,8 +163,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
         except (ValueError, UnicodeError) as error:
             self.send_error(400, str(error))
             return
+        post_query = parse_qs(urlsplit(self.path).query, keep_blank_values=True)
+        req_platform = update.get("platform") or (post_query.get("platform") or [None])[0] or None
+        req_protocol = update.get("protocol") or (post_query.get("protocol") or [None])[0] or None
         db.update_weight(self.server.db_path, self.server.data_dir, model, weight)
-        data, _ = self.results()
+        data, _ = self.results(platform=req_platform, protocol=req_protocol)
         self.send_json(data["priorities"])
 
 

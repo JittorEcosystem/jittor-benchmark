@@ -72,7 +72,8 @@ def priority_schedule(catalog, runs, weights):
             expected = run.get("planned_rounds", {}).get(case, max(rounds))
             finished[case] = (
                 type(expected) is int and 0 < expected <= len(rounds)
-                and all((rounds.get(number, {}).get("official") or {}).get("speedup", 0) > 1
+                and all(((rounds.get(number, {}).get("official")
+                          or rounds.get(number, {}).get("paired") or {}).get("speedup", 0) > 1)
                         for number in range(1, expected + 1))
             )
 

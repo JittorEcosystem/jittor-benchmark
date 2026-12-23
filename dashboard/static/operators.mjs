@@ -235,14 +235,17 @@ export function initOperators() {
     }));
   }
 
+  let opRefreshSeq = 0;
   async function refresh() {
-    if (loading) return;
+    const seq = ++opRefreshSeq;
+    const reqPlatform = platformFilter;
     loading = true;
     try {
-      const qs = platformFilter && platformFilter !== "all" ? `?platform=${encodeURIComponent(platformFilter)}` : "";
+      const qs = reqPlatform ? `?platform=${encodeURIComponent(reqPlatform)}` : "";
       const response = await fetch(`/api/opinfo${qs}`, { cache: "no-store" });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const payload = await response.json();
+      if (seq !== opRefreshSeq) return;
       runs = payload.runs ?? [];
       renderRunOptions();
       renderDomainOptions(activeRun());
